@@ -4,6 +4,11 @@ import type { ProjectBrief } from '../db'
 import { briefEconomy, type CampaignNumbers } from './diagnose'
 
 export const SANDBOX_DAYS = 7
+/** Сколько проектов показано на экране и сколько раз в день набор можно сменить. */
+export const SHELF_SIZE = 3
+export const REFRESH_LIMIT = 3
+/** XP дают только первые столько пройденных проектов: иначе полсотни сценариев превращаются в бесконечный фарм. */
+export const SANDBOX_XP_LIMIT = 10
 
 export type Setup = { audience: string; creative: string; offer: string; budget: number }
 export type Day = CampaignNumbers & { setup: Setup; learning: boolean }
@@ -22,6 +27,29 @@ function rng(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
+
+/** Набор проектов на экране: какие показаны и сколько обновлений потрачено за день `day`. */
+export type Shelf = { day: string; used: number; ids: string[] }
+
+/** Разбирает сохранённый набор (из хранилища может прийти что угодно). Новый день обнуляет счётчик, набор остаётся. */
+export function readShelf(raw: unknown, all: string[], today: string): Shelf {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Shelf>
+  const size = Math.min(SHELF_SIZE, all.length)
+  const saved = Array.isArray(r.ids) ? [...new Set(r.ids)].filter((id) => all.includes(id)) : []
+  const ids = saved.length === size ? saved : all.slice(0, size)
+  const used = r.day === today && typeof r.used === 'number' && r.used > 0 ? Math.min(REFRESH_LIMIT, Math.floor(r.used)) : 0
+  return { day: today, used, ids }
+}
+
+/** Новый набор: сначала непройденные, которых сейчас нет на экране, затем пройденные, и только потом нынешние. */
+export function refreshShelf(shelf: Shelf, all: string[], done: string[], seed: number): Shelf {
+  if (shelf.used >= REFRESH_LIMIT) return shelf
+  const rnd = rng(seed)
+  const order = all
+    .map((id) => ({ id, group: shelf.ids.includes(id) ? 2 : done.includes(id) ? 1 : 0, r: rnd() }))
+    .sort((a, b) => a.group - b.group || a.r - b.r)
+  return { day: shelf.day, used: shelf.used + 1, ids: order.slice(0, SHELF_SIZE).map((x) => x.id) }
 }
 
 const pick = <T extends { id: string }>(list: T[], id: string) => list.find((x) => x.id === id) ?? list[0]

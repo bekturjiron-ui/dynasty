@@ -223,7 +223,9 @@ for (const n of Object.values(content.negotiations)) {
 }
 
 console.log('Песочница: цена клиента за неделю (лучшая связка / стартовый бюджет, зерно 1…20)')
+if (new Set(content.sandbox.map((s) => s.title)).size !== content.sandbox.length) fail('песочница', 'повторяются названия проектов')
 for (const s of content.sandbox) {
+  for (const list of [s.audiences, s.creatives, s.offers]) if (new Set(list.map((x) => x.id)).size !== list.length) fail(`песочница ${s.id}`, 'повторяются id вариантов')
   const e = briefEconomy(scenarioBrief(s))
   const results: number[] = []
   for (const a of s.audiences) for (const c of s.creatives) for (const o of s.offers) {

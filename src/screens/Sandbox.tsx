@@ -4,13 +4,23 @@ import { content } from '../content'
 import type { Scenario } from '../content/schema'
 import { briefEconomy, diagnose, metrics } from '../game/diagnose'
 import { completeSandbox } from '../game/engine'
-import { SANDBOX_DAYS, currentStretch, playDay, resetsLearning, scenarioBrief, summarize, totals, type Run, type Setup } from '../game/sandbox'
+import { REFRESH_LIMIT, SANDBOX_DAYS, SANDBOX_XP_LIMIT, currentStretch, playDay, readShelf, refreshShelf, resetsLearning, scenarioBrief, summarize, totals, type Run, type Setup, type Shelf } from '../game/sandbox'
 import type { Game } from '../game/useGame'
+import { dayKey } from '../lib/dates'
 import { fmtNum, fmtPct, fmtTg } from '../lib/format'
 import { Advisor, Button, Card, Label, Title } from '../components/ui'
 
 const STORE = 'dynasty-sandbox'
 type Saved = { run: Run; setup: Setup }
+/** Набор проектов на экране и счётчик обновлений — настройка устройства, в базу и бэкап не входит. */
+const SHELF_STORE = 'dynasty-sandbox-shelf'
+const allIds = () => content.sandbox.map((s) => s.id)
+
+function loadShelf(): Shelf {
+  let raw: unknown = null
+  try { raw = JSON.parse(localStorage.getItem(SHELF_STORE) ?? 'null') } catch { /* начнём с набора по умолчанию */ }
+  return readShelf(raw, allIds(), dayKey())
+}
 
 /** Незаконченная неделя переживает перезагрузку; в базу и бэкап не входит. */
 function load(): Saved | null {
@@ -29,6 +39,7 @@ export default function Sandbox({ game }: { game: Game }) {
   const nav = useNavigate()
   const [saved, setSaved] = useState<Saved | null>(load)
   const [gained, setGained] = useState(0)
+  const [shelf, setShelf] = useState<Shelf>(loadShelf)
   const update = (s: Saved | null) => { setSaved(s); store(s) }
   const scenario = saved && content.sandbox.find((x) => x.id === saved.run.scenario)
 
@@ -40,7 +51,18 @@ export default function Sandbox({ game }: { game: Game }) {
     update({ run: { scenario: s.id, seed, days: [] }, setup: { ...firstSetup(s), audience: any(s.audiences, 1).id, creative: any(s.creatives, 7).id, offer: any(s.offers, 53).id } })
   }
 
+  function refresh() {
+    // день проверяем в момент нажатия: экран мог провисеть открытым за полночь
+    const next = refreshShelf(readShelf(shelf, allIds(), dayKey()), allIds(), Object.keys(game.settings.sandbox ?? {}), Math.floor(Math.random() * 1e9))
+    setShelf(next)
+    try { localStorage.setItem(SHELF_STORE, JSON.stringify(next)) } catch { /* без памяти набор вернётся к начальному */ }
+  }
+
   if (!saved || !scenario) {
+    const results = game.settings.sandbox ?? {}
+    const passed = content.sandbox.filter((s) => results[s.id]).length
+    const xpLeft = Math.max(0, SANDBOX_XP_LIMIT - Object.keys(results).length)
+    const left = REFRESH_LIMIT - readShelf(shelf, allIds(), dayKey()).used
     return (
       <div className="stagger space-y-4">
         <div className="pt-2">
@@ -48,13 +70,20 @@ export default function Sandbox({ game }: { game: Game }) {
           <Title className="mt-1">Песочница</Title>
           <p className="mt-1 text-[14px] leading-relaxed text-muted">Неделя рекламы без денег: собери кампанию, проживи 7 дней и решай по цифрам, что менять. Данные учебные и упрощённые, настоящий кабинет шумит сильнее.</p>
         </div>
-        {content.sandbox.map((s) => {
-          const done = game.settings.sandbox?.[s.id]
+        <div className="space-y-2">
+          <p className="text-[13px] leading-relaxed text-muted">
+            Пройдено {passed} из {content.sandbox.length}. {xpLeft ? `XP дают первые ${SANDBOX_XP_LIMIT} проектов, осталось с наградой: ${xpLeft}.` : 'Награды XP за песочницу получены, дальше — тренировка.'}
+          </p>
+          <Button variant="ghost" full disabled={left <= 0} onClick={refresh}>Обновить · {left} из {REFRESH_LIMIT}</Button>
+          <p role="status" className="text-[12px] text-muted">{left > 0 ? 'Меняет проекты на экране. Результаты пройденных сохраняются.' : 'На сегодня обновления закончились, завтра будут снова.'}</p>
+        </div>
+        {shelf.ids.map((id) => content.sandbox.find((x) => x.id === id)!).map((s) => {
+          const done = results[s.id]
           return (
             <Card key={s.id} className="space-y-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="font-serif text-[20px] leading-snug">{s.title}</div>
-                <span className="shrink-0 rounded-full bg-emerald/15 px-2.5 py-1 text-[12px] font-semibold text-emerald">{done ? 'пройдено' : `+${s.reward.xp} XP`}</span>
+                <span className="shrink-0 rounded-full bg-emerald/15 px-2.5 py-1 text-[12px] font-semibold text-emerald">{done ? 'пройдено' : xpLeft ? `+${s.reward.xp} XP` : 'без XP'}</span>
               </div>
               <p className="text-[14px] leading-relaxed text-muted">{s.story}</p>
               {done?.cac !== undefined && <p className="text-[13px] text-muted">Лучшая цена клиента: {fmtTg(done.cac)}</p>}
