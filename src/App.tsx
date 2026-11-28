@@ -14,6 +14,7 @@ import Plan from './screens/Plan'
 const Empire = lazy(() => import('./screens/Empire'))
 import Arsenal from './screens/Arsenal'
 // Совет тоже тянет графики — отдельным куском
+const Sandbox = lazy(() => import('./screens/Sandbox'))
 const Council = lazy(() => import('./screens/Council'))
 // Админ-панель нужна редко: отдельный кусок
 const Admin = lazy(() => import('./screens/Admin'))
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/arsenal" element={tab((g) => <Arsenal game={g} />)} />
         <Route path="/council" element={tab((g) => <Suspense fallback={<div className="pt-10 text-center text-muted">Собираем Совет…</div>}><Council game={g} /></Suspense>)} />
         <Route path="/admin" element={tab((g) => <Suspense fallback={null}><Admin game={g} /></Suspense>)} />
+        <Route path="/sandbox" element={tab((g) => <Suspense fallback={null}><Sandbox game={g} /></Suspense>)} />
         <Route path="/case" element={tab((g) => <Case game={g} />)} />
         <Route path="/lesson/:id" element={<LessonScreen />} />
         <Route path="/boss/:id" element={<BossScreen />} />

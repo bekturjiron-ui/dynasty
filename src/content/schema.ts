@@ -214,6 +214,28 @@ export const ReleaseSchema = z.object({
 })
 export type Release = z.infer<typeof ReleaseSchema>
 
+const share = z.number().gt(0).lt(1)
+const choiceItem = { id: z.string().min(1), title: z.string(), note: z.string() }
+/** Сценарий песочницы: бриф проекта и варианты кампании со скрытыми коэффициентами (content/sandbox.json). */
+export const ScenarioSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  story: z.string(),
+  avgCheck: z.number().positive(),
+  marginPct: z.number().positive().max(100),
+  leadToSalePct: z.number().positive().max(100),
+  targetCacPct: z.number().positive().max(100),
+  /** Бюджеты в день, ₸; второй — базовый: выше него показы дорожают */
+  budgets: z.array(z.number().positive()).min(2).max(4),
+  /** cpm — ₸ за 1000 показов, ctrK и crK — поправки к клику и заявке, size — сколько людей в аудитории */
+  audiences: z.array(z.object({ ...choiceItem, cpm: z.number().positive(), ctrK: z.number().positive(), crK: z.number().positive(), size: z.number().positive() })).min(2),
+  creatives: z.array(z.object({ ...choiceItem, ctr: share, crK: z.number().positive() })).min(2),
+  /** cr — клик → заявка, saleK — поправка к доле продаж из заявок */
+  offers: z.array(z.object({ ...choiceItem, cr: share, saleK: z.number().positive() })).min(2),
+  reward: z.object({ xp: z.number().min(0).max(1000) }),
+})
+export type Scenario = z.infer<typeof ScenarioSchema>
+
 /** Своя миссия наставника: привязана к неделе по её постоянному key. */
 export const MissionSchema = z.object({
   id: z.string().min(1),
@@ -317,6 +339,7 @@ export type Content = {
   skills: ArsenalSkill[]
   glossary: Term[]
   changelog: Release[]
+  sandbox: Scenario[]
 }
 
 /** Разбирает и проверяет сырые JSON-файлы контента. Бросает понятную ошибку. */
@@ -331,6 +354,7 @@ export function parseContent(raw: {
   skills?: unknown
   glossary?: unknown
   changelog?: unknown
+  sandbox?: unknown
 }): Content {
   const lessons: Record<string, Lesson> = {}
   for (const [file, data] of Object.entries(raw.lessonFiles)) {
@@ -376,5 +400,7 @@ export function parseContent(raw: {
   if (new Set(glossary.map((t) => t.id)).size !== glossary.length) throw new Error('Словарь: повторяются id терминов')
   const changelog = z.array(ReleaseSchema).parse(raw.changelog ?? [])
   if (new Set(changelog.map((r) => r.version)).size !== changelog.length) throw new Error('Версии: повторяются номера версий в changelog.json')
-  return { lessons, bosses, negotiations, empire, weeks, missions: [], ranks, offers: offerFile.offers, skills, glossary, changelog }
+  const sandbox = z.array(ScenarioSchema).parse(raw.sandbox ?? [])
+  if (new Set(sandbox.map((s) => s.id)).size !== sandbox.length) throw new Error('Песочница: повторяются id сценариев')
+  return { sandbox, lessons, bosses, negotiations, empire, weeks, missions: [], ranks, offers: offerFile.offers, skills, glossary, changelog }
 }

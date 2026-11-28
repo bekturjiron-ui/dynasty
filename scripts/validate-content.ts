@@ -13,6 +13,8 @@ import { fmtUnit } from '../src/lib/format'
 import { jitterVars } from '../src/game/jitter'
 import { choose, negScope, outcome, startNeg, type NegState } from '../src/game/negotiation'
 import { rivalCurve } from '../src/game/rival'
+import { briefEconomy } from '../src/game/diagnose'
+import { SANDBOX_DAYS, playDay, scenarioBrief, totals, type Run } from '../src/game/sandbox'
 
 const root = join(import.meta.dirname, '..', 'content')
 const read = (p: string) => JSON.parse(readFileSync(join(root, p), 'utf8'))
@@ -21,7 +23,7 @@ const lessonFiles = Object.fromEntries(readdirSync(join(root, 'lessons')).filter
 let problems = 0
 const fail = (where: string, msg: string) => { problems++; console.log(`  ✗ ${where}: ${msg}`) }
 
-const content = parseContent({ lessonFiles, bosses: read('bosses.json'), negotiations: read('negotiations.json'), empire: read('empire.json'), plan: read('plan.json'), ranks: read('ranks.json'), offers: read('offers.json'), skills: read('skills.json'), glossary: read('glossary.json'), changelog: read('changelog.json') })
+const content = parseContent({ lessonFiles, bosses: read('bosses.json'), negotiations: read('negotiations.json'), empire: read('empire.json'), plan: read('plan.json'), ranks: read('ranks.json'), offers: read('offers.json'), skills: read('skills.json'), glossary: read('glossary.json'), changelog: read('changelog.json'), sandbox: read('sandbox.json') })
 const base = baseScope(content.offers)
 const WEEKS = 12
 
@@ -218,6 +220,30 @@ for (const n of Object.values(content.negotiations)) {
   if (content.weeks.length !== WEEKS) fail('план', `недель ${content.weeks.length}, ожидается ${WEEKS}`)
   for (const w of content.weeks) if (!w.contract.rubric) fail(`неделя ${w.n}`, 'у контракта нет критериев проверки (contract.rubric)')
   for (const r of content.ranks) for (const k of r.promoteWhen.contracts) if (!content.weeks.some((w) => (w.key ?? w.n) === k)) fail(`титул ${r.n}`, `контракт ссылается на неделю с ключом ${k}, её нет в плане`)
+}
+
+console.log('Песочница: цена клиента за неделю (лучшая связка / стартовый бюджет, зерно 1…20)')
+for (const s of content.sandbox) {
+  const e = briefEconomy(scenarioBrief(s))
+  const results: number[] = []
+  for (const a of s.audiences) for (const c of s.creatives) for (const o of s.offers) {
+    let spend = 0
+    let sales = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      let run: Run = { scenario: s.id, seed, days: [] }
+      for (let i = 0; i < SANDBOX_DAYS; i++) run = playDay(s, run, { audience: a.id, creative: c.id, offer: o.id, budget: s.budgets[1] })
+      const t = totals(run.days)
+      spend += t.spend
+      sales += t.sales
+    }
+    results.push(sales ? spend / sales : Infinity)
+  }
+  const best = Math.min(...results)
+  const good = results.filter((x) => x <= e.targetCac).length
+  const bad = results.filter((x) => x > e.maxCac).length
+  console.log(`  ${s.id}: лучшая ${Math.round(best)} ₸ (цель ${Math.round(e.targetCac)}, потолок ${Math.round(e.maxCac)}); в цели ${good} из ${results.length}, убыточных ${bad}`)
+  if (!good) fail(`песочница ${s.id}`, 'ни одна связка не достигает целевой цены клиента')
+  if (bad < results.length / 2) fail(`песочница ${s.id}`, 'убыточных связок меньше половины: выбирать нечего')
 }
 
 console.log(problems ? `\n✗ Проблем: ${problems}` : '\n✓ Контент в порядке')

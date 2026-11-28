@@ -1,6 +1,6 @@
 // Игровая логика: серия со щитом, текущая неделя, статусы, награды и повышение ранга.
 import { DEFAULT_SETTINGS } from '../defaults'
-import { db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type WeeklyReport } from '../db'
+import { db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
 import { addDays, dayKey, daysBetween, weekStart } from '../lib/dates'
 import type { Content, Mission, Week } from '../content/schema'
 import { emitRankUp } from './events'
@@ -163,7 +163,7 @@ async function loadState(): Promise<State> {
 // Награды выдаются одной транзакцией: «был ли результат» и начисление не должны расходиться при двойном тапе.
 // Окно «новый титул» показываем после коммита, а не внутри транзакции.
 let pendingRank: { rank: number; title: string } | null = null
-const TX_TABLES = [db.player, db.activity, db.progress, db.bosses, db.contracts, db.missionResults, db.negotiations, db.reports, db.plan]
+const TX_TABLES = [db.player, db.activity, db.progress, db.bosses, db.contracts, db.missionResults, db.negotiations, db.reports, db.plan, db.settings]
 async function atomic<T>(fn: () => Promise<T>): Promise<T> {
   let r: T
   try {
@@ -337,6 +337,19 @@ async function saveWeeklyReportRaw(content: Content, r: WeeklyReport) {
   return gain
 }
 
+/** Прожитая неделя в песочнице. XP — один раз за сценарий, дальше обновляется только лучшая цена клиента. */
+async function completeSandboxRaw(content: Content, id: string, cac?: number) {
+  const scenario = content.sandbox.find((s) => s.id === id)
+  if (!scenario) return { xp: 0 }
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const prev = settings.sandbox?.[id]
+  const best = [prev?.cac, cac].filter((x): x is number => x !== undefined)
+  await db.settings.put({ ...settings, sandbox: { ...settings.sandbox, [id]: { at: prev?.at ?? new Date().toISOString(), cac: best.length ? Math.min(...best) : undefined } } })
+  const gain = prev ? { xp: 0 } : scenario.reward
+  if (!prev) await award(content, gain)
+  return gain
+}
+
 export type BuyResult = { ok: true } | { ok: false; reason: 'owned' | 'rank' | 'capital' | 'missing' }
 
 /** Покупка постройки: нужен и титул, и Капитал. Списание и запись — одной транзакцией.
@@ -376,4 +389,5 @@ export const completeBoss = (...a: Parameters<typeof completeBossRaw>) => atomic
 export const completeContract = (...a: Parameters<typeof completeContractRaw>) => atomic(() => completeContractRaw(...a))
 export const completeNegotiation = (...a: Parameters<typeof completeNegotiationRaw>) => atomic(() => completeNegotiationRaw(...a))
 export const completeMission = (...a: Parameters<typeof completeMissionRaw>) => atomic(() => completeMissionRaw(...a))
+export const completeSandbox = (...a: Parameters<typeof completeSandboxRaw>) => atomic(() => completeSandboxRaw(...a))
 export const saveWeeklyReport = (...a: Parameters<typeof saveWeeklyReportRaw>) => atomic(() => saveWeeklyReportRaw(...a))

@@ -106,6 +106,12 @@ export function WeekSheet({ game, s, onClose, onReorder }: { game: Game; s: Week
               Источник недели: {w.resource.url ? <a className="text-gold underline" href={w.resource.url} target="_blank" rel="noreferrer">{w.resource.title}</a> : w.resource.title}
             </p>
           )}
+          {key === 206 && (
+            <button onClick={() => nav('/sandbox')} className="choice flex w-full items-center gap-3 rounded-xl border border-gold/30 bg-gold/[0.06] px-3 py-3 text-left">
+              <span className="text-gold"><Icon name="council" size={18} /></span>
+              <span className="flex-1 text-[14px]">Песочница: прогони запуск без денег</span>
+            </button>
+          )}
           {s.missions.map((m) => <MissionCard key={m.id} mission={m} result={game.st.missions.get(m.id)} />)}
           <ContractCard week={w} result={game.st.contracts.get(key)} settings={game.settings} />
         </div>
