@@ -6,6 +6,7 @@ import { dayKey, daysBetween } from '../lib/dates'
 import { rivalCurve, rivalXpAt } from '../game/rival'
 import { ContractCard } from '../components/ContractCard'
 import { MissionCard } from '../components/MissionCard'
+import { HomeworkReminder } from '../components/HomeworkReminder'
 import { MorningReview } from '../components/MorningReview'
 import { Bar, Button, Card, Icon, Label } from '../components/ui'
 
@@ -83,6 +84,8 @@ export default function Today({ game }: { game: Game }) {
         </Card>
       )}
 
+      <HomeworkReminder game={game} />
+
       <MorningReview game={game} />
 
       {/* Неделя */}
@@ -124,7 +127,7 @@ export default function Today({ game }: { game: Game }) {
         </Card>
       )}
       {focus.missions.map((m) => <MissionCard key={m.id} mission={m} result={st.missions.get(m.id)} />)}
-      <ContractCard week={focus.week} result={st.contracts.get(focus.week.key ?? focus.week.n)} />
+      <ContractCard key={focus.week.key ?? focus.week.n} week={focus.week} result={st.contracts.get(focus.week.key ?? focus.week.n)} settings={game.settings} />
       </div>
     </div>
   )

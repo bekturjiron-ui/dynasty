@@ -249,6 +249,9 @@ export const WeekSchema = z.object({
     steps: z.array(z.string()).default([]),
     /** Что из этого шага идёт в итоговый кейс. */
     deliverable: z.string().optional(),
+    /** Критерии проверки домашки: самопроверка и разбор наставника. Обязательны в базовом плане (npm run validate),
+     *  необязательны в схеме: свои недели наставника и старые правки плана их не имеют. */
+    rubric: z.object({ criteria: z.array(z.string()).min(2), pitfalls: z.array(z.string()).default([]), example: z.string().optional() }).optional(),
   }),
   resource: z
     .object({ title: z.string(), url: z.string().optional(), kind: z.enum(['course', 'guide', 'video', 'book', 'practice']) })

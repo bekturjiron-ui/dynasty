@@ -216,6 +216,7 @@ for (const n of Object.values(content.negotiations)) {
   }
   console.log(`  Капитал за ${WEEKS} недель по плану: ${capByWeek[WEEKS]} ₸, все постройки: ${spent} ₸`)
   if (content.weeks.length !== WEEKS) fail('план', `недель ${content.weeks.length}, ожидается ${WEEKS}`)
+  for (const w of content.weeks) if (!w.contract.rubric) fail(`неделя ${w.n}`, 'у контракта нет критериев проверки (contract.rubric)')
   for (const r of content.ranks) for (const k of r.promoteWhen.contracts) if (!content.weeks.some((w) => (w.key ?? w.n) === k)) fail(`титул ${r.n}`, `контракт ссылается на неделю с ключом ${k}, её нет в плане`)
 }
 

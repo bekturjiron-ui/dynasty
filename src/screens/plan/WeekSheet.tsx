@@ -107,7 +107,7 @@ export function WeekSheet({ game, s, onClose, onReorder }: { game: Game; s: Week
             </p>
           )}
           {s.missions.map((m) => <MissionCard key={m.id} mission={m} result={game.st.missions.get(m.id)} />)}
-          <ContractCard week={w} result={game.st.contracts.get(key)} />
+          <ContractCard week={w} result={game.st.contracts.get(key)} settings={game.settings} />
         </div>
       </div>
       </div>
