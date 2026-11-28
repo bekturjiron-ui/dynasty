@@ -38,7 +38,11 @@ export type Activity = { day: string; xp: number; actions: number }
 /** Бриф своего проекта: из него Совет считает потолки цены клиента, заявки и клика. */
 export type ProjectBrief = { name: string; niche: string; avgCheck: number; marginPct: number; clickToLeadPct: number; leadToSalePct: number; targetCacPct: number }
 /** caseNotes: свои заметки к шагам проекта («что сделал и вывод»), ключ — Week.key. Попадают в бэкап вместе с настройками. */
-export type Settings = { id: 'main'; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string> }
+/** mentorReviews: разборы домашек от наставника, ключ — Week.key. На награды не влияют, попадают в бэкап. */
+export type MentorReview = { verdict: 'ok' | 'rework'; text: string; at: string }
+/** Пройденный сценарий песочницы: когда впервые и лучшая цена клиента. */
+export type SandboxResult = { at: string; cac?: number }
+export type Settings = { id: 'main'; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string>; mentorReviews?: Record<number, MentorReview>; sandbox?: Record<string, SandboxResult> }
 
 /** Цифры рекламной кампании за неделю плана. */
 export type WeeklyReport = {

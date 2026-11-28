@@ -30,6 +30,8 @@ export function rebaseWeeks(baseWeeks: Week[], ownWeeks: Week[], snapshot?: Week
     const s = snap.get(weekKey(b)) ?? o
     const out: Week = { ...b }
     for (const f of MERGED_FIELDS) if (!same(o[f], s[f])) Object.assign(out, { [f]: o[f] })
+    // правка текста контракта не должна лишать его критериев из новой версии игры
+    if (!out.contract.rubric && b.contract.rubric) out.contract = { ...out.contract, rubric: b.contract.rubric }
     out.lessonIds = sameSet(o.lessonIds, s.lessonIds)
       ? [...o.lessonIds.filter((id) => b.lessonIds.includes(id)), ...b.lessonIds.filter((id) => !o.lessonIds.includes(id))]
       : o.lessonIds

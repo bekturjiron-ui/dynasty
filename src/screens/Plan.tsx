@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { content as baseContent } from '../content'
 import { savePlan, weekStatus } from '../game/engine'
 import type { Game } from '../game/useGame'
@@ -12,7 +13,9 @@ import { WeekSheet } from './plan/WeekSheet'
 export default function Plan({ game }: { game: Game }) {
   const c = game.content
   const p = game.player!
-  const [openKey, setOpenKey] = useState<number | null>(null)
+  // «Сегодня» может открыть нужную неделю сразу (напоминание о домашке)
+  const from = useLocation().state as { open?: number } | null
+  const [openKey, setOpenKey] = useState<number | null>(from?.open ?? null)
   const [pinAsk, setPinAsk] = useState(false)
   const [pin, setPin] = useState('')
   const [pinErr, setPinErr] = useState(false)
@@ -41,7 +44,7 @@ export default function Plan({ game }: { game: Game }) {
         <button onClick={() => setPinAsk(true)} className="mt-2 text-[14px] text-gold underline-offset-4 active:underline">Редактор плана (наставник) ›</button>
       </div>
 
-      <ProjectCard weeks={c.weeks} contracts={game.st.contracts} onOpen={setOpenKey} />
+      <ProjectCard weeks={c.weeks} contracts={game.st.contracts} reviews={game.settings.mentorReviews} onOpen={setOpenKey} />
 
       <PlanMap game={game} statuses={statuses} focusKey={focusKey} onOpen={setOpenKey} />
 

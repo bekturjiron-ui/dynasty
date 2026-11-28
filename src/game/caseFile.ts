@@ -1,6 +1,6 @@
 // Кейс проекта: пруфы и цифры 12 шагов «Проекта Дома» в одном документе. Чистые функции, без обращения к базе.
 import type { Week } from '../content/schema'
-import type { ContractResult, ProjectBrief, WeeklyReport } from '../db'
+import type { ContractResult, MentorReview, ProjectBrief, WeeklyReport } from '../db'
 import { fmtNum, fmtPct, fmtTg } from '../lib/format'
 import { briefEconomy, metrics, type CampaignNumbers } from './diagnose'
 
@@ -17,6 +17,8 @@ export type CaseStep = {
   value?: number
   hasPhoto: boolean
   note: string
+  /** Вердикт наставника по этой сдаче (пруф после разбора не менялся). */
+  review?: MentorReview['verdict']
 }
 
 export type CaseModel = {
@@ -27,7 +29,7 @@ export type CaseModel = {
   results?: { reports: number; totals: CampaignNumbers; m: ReturnType<typeof metrics>; romi?: number }
 }
 
-export function buildCase(weeks: Week[], contracts: Map<number, ContractResult>, project: ProjectBrief, reports: WeeklyReport[], notes: Record<number, string> = {}): CaseModel {
+export function buildCase(weeks: Week[], contracts: Map<number, ContractResult>, project: ProjectBrief, reports: WeeklyReport[], notes: Record<number, string> = {}, reviews: Record<number, MentorReview> = {}): CaseModel {
   const steps: CaseStep[] = weeks
     .filter((w) => w.contract.title)
     .map((w) => {
@@ -46,6 +48,8 @@ export function buildCase(weeks: Week[], contracts: Map<number, ContractResult>,
         value: r?.value,
         hasPhoto: !!r?.photo,
         note: notes[key] ?? '',
+        // разбор относится к той сдаче, что была до него: новый пруф ждёт нового разбора
+        review: r && reviews[key] && reviews[key].at >= r.at ? reviews[key].verdict : undefined,
       }
     })
 
@@ -115,7 +119,7 @@ export function renderCaseHtml(c: CaseModel, photos: Map<number, string>, opts: 
             photos.get(s.key) ? `<img src="${esc(photos.get(s.key)!)}" alt="Пруф шага ${s.n}">` : '',
             s.value !== undefined ? `<p class="val">${esc(s.numberLabel ?? 'Цифра')}: <b>${esc(fmtNum(s.value))}</b></p>` : '',
           ].join('')
-      return `<section class="step"><h3>${s.n}. ${esc(s.title)}</h3>${s.deliverable ? `<p class="muted">${esc(s.deliverable)}</p>` : ''}${s.note ? `<p>${para(s.note)}</p>` : ''}${proof}${s.at ? `<p class="muted small">Сдан ${dayRu(s.at)}</p>` : ''}</section>`
+      return `<section class="step"><h3>${s.n}. ${esc(s.title)}</h3>${s.deliverable ? `<p class="muted">${esc(s.deliverable)}</p>` : ''}${s.note ? `<p>${para(s.note)}</p>` : ''}${proof}${s.at ? `<p class="muted small">Сдан ${dayRu(s.at)}${s.review === 'ok' ? ' · принято наставником' : ''}</p>` : ''}</section>`
     })
     .join('')
 

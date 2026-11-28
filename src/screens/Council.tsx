@@ -30,6 +30,12 @@ export default function Council({ game }: { game: Game }) {
       <ProjectBriefCard game={game} />
       <WeekReport game={game} />
 
+      <Card className="space-y-2">
+        <Label>Песочница</Label>
+        <p className="text-[13px] leading-relaxed text-muted">Неделя рекламы без денег: собери кампанию и решай по цифрам, что менять. Полезно перед первым настоящим запуском.</p>
+        <Button variant="ghost" full onClick={() => nav('/sandbox')}>Потренироваться</Button>
+      </Card>
+
       <div className="pt-2"><Label>Настройки Дома</Label></div>
 
       <Card className="space-y-3">

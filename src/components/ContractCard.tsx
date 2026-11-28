@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react'
 import { content } from '../content'
 import type { Week } from '../content/schema'
-import type { ContractResult } from '../db'
+import type { ContractResult, Settings } from '../db'
 import { CONTRACT_REWARD, completeContract } from '../game/engine'
 import { parseUserNumber, fmtNum } from '../lib/format'
+import { Mentor, Rubric } from './Homework'
 import { TermText } from './Glossary'
 import { Button, Icon, Label } from './ui'
 
 /** Реальный контракт недели: действие в живом рекламном кабинете с пруфом. */
-export function ContractCard({ week, result }: { week: Week; result?: ContractResult }) {
+export function ContractCard({ week, result, settings }: { week: Week; result?: ContractResult; settings: Settings }) {
   const [open, setOpen] = useState(false)
   const [num, setNum] = useState('')
   const [photo, setPhoto] = useState<Blob | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const preview = useObjectUrl(result?.photo ?? photo ?? undefined)
+  const preview = useObjectUrl(photo ?? result?.photo)
   const { proof } = week.contract
 
   async function submit() {
@@ -24,6 +25,7 @@ export function ContractCard({ week, result }: { week: Week; result?: ContractRe
     try {
       await completeContract(content, week.key ?? week.n, proof, { value, photo: proof === 'photo' ? photo ?? undefined : undefined })
       setOpen(false)
+      setPhoto(null)
     } catch {
       setErr('Не получилось сохранить. Возможно, на телефоне не хватает места: попробуй фото поменьше или освободи память.')
     } finally {
@@ -44,6 +46,7 @@ export function ContractCard({ week, result }: { week: Week; result?: ContractRe
       </div>
 
       {week.contract.steps.length > 0 && !result && <Steps storageKey={`dynasty-contract-${week.key ?? week.n}`} steps={week.contract.steps} />}
+      {week.contract.rubric && <Rubric rubric={week.contract.rubric} />}
       {week.contract.deliverable && <p className="mt-3 text-[12px] leading-relaxed text-muted">В итоговый кейс: {week.contract.deliverable}</p>}
 
       {result && (
@@ -53,9 +56,12 @@ export function ContractCard({ week, result }: { week: Week; result?: ContractRe
         </div>
       )}
 
-      {!result && !open && <Button variant="ghost" full className="mt-3" onClick={() => setOpen(true)}>Сдать контракт</Button>}
+      {result && <Mentor week={week} result={result} settings={settings} />}
 
-      {!result && open && (
+      {!result && !open && <Button variant="ghost" full className="mt-3" onClick={() => setOpen(true)}>Сдать контракт</Button>}
+      {result && !open && proof !== 'checkbox' && <Button variant="quiet" full className="mt-1" onClick={() => setOpen(true)}>{proof === 'photo' ? 'Заменить пруф' : 'Изменить цифру'}</Button>}
+
+      {open && (
         <div className="mt-3 space-y-3">
           {proof === 'photo' && (
             <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gold/50 text-[14px] text-gold">
@@ -71,7 +77,7 @@ export function ContractCard({ week, result }: { week: Week; result?: ContractRe
           <p className="text-[12px] text-muted">Пруф хранится только на этом телефоне.</p>
           {err && <p className="text-[13px] text-loss">{err}</p>}
           <div className="flex gap-2">
-            <Button variant="quiet" onClick={() => setOpen(false)}>Отмена</Button>
+            <Button variant="quiet" onClick={() => { setOpen(false); setPhoto(null) }}>Отмена</Button>
             <Button full disabled={!canSubmit || busy} onClick={submit}>Подтвердить</Button>
           </div>
         </div>

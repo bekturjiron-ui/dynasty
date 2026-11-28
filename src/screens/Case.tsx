@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { db } from '../db'
+import { saveCaseNote } from '../game/homework'
 import { blobToDataUrl, downloadBlob } from '../game/backup'
 import { buildCase, economyRows, renderCaseHtml, resultRows, type CaseStep } from '../game/caseFile'
+import { REVIEW_LABEL } from '../game/homework'
 import type { Game } from '../game/useGame'
 import { dayKey } from '../lib/dates'
 import { fmtNum } from '../lib/format'
@@ -46,6 +47,7 @@ function StepCard({ step, blob, onNote }: { step: CaseStep; blob?: Blob; onNote:
       </div>
       {step.done ? (
         <>
+          {step.review && <p className={`text-[13px] ${step.review === 'ok' ? 'text-gain' : 'text-gold'}`}>{REVIEW_LABEL[step.review]}</p>}
           {blob && <Thumb blob={blob} />}
           {step.value !== undefined && <p className="mt-2 text-[14px]">{step.numberLabel ?? 'Цифра'}: <b className="tabular-nums">{fmtNum(step.value)}</b></p>}
           <label className="mt-2 block">
@@ -73,12 +75,13 @@ export default function Case({ game }: { game: Game }) {
   const [training, setTraining] = useState(true)
   const [busy, setBusy] = useState(false)
   const notes = game.settings.caseNotes
-  const model = useMemo(() => buildCase(game.content.weeks, game.st.contracts, game.settings.project, game.reports, notes), [game.content, game.st.contracts, game.settings.project, game.reports, notes])
+  const reviews = game.settings.mentorReviews
+  const model = useMemo(() => buildCase(game.content.weeks, game.st.contracts, game.settings.project, game.reports, notes, reviews), [game.content, game.st.contracts, game.settings.project, game.reports, notes, reviews])
   const economy = economyRows(model)
   const results = resultRows(model)
 
   async function saveNote(key: number, text: string) {
-    await db.settings.put({ ...game.settings, caseNotes: { ...game.settings.caseNotes, [key]: text } })
+    await saveCaseNote(key, text)
   }
 
   async function exportHtml() {

@@ -8,16 +8,17 @@ import offers from '../../content/offers.json'
 import skills from '../../content/skills.json'
 import glossary from '../../content/glossary.json'
 import changelog from '../../content/changelog.json'
+import sandbox from '../../content/sandbox.json'
 
 const lessonFiles = import.meta.glob('../../content/lessons/*.json', { eager: true, import: 'default' })
 
 let content: Content
 let contentError: string | null = null
 try {
-  content = parseContent({ lessonFiles, bosses, negotiations, empire, plan, ranks, offers, skills, glossary, changelog })
+  content = parseContent({ lessonFiles, bosses, negotiations, empire, plan, ranks, offers, skills, glossary, changelog, sandbox })
 } catch (e) {
   contentError = e instanceof Error ? e.message : String(e)
-  content = { lessons: {}, bosses: {}, negotiations: {}, empire: { rival: { name: '', motto: '', news: [] }, buildings: [] }, missions: [], weeks: [], ranks: [], offers: [], skills: [], glossary: [], changelog: [] }
+  content = { lessons: {}, bosses: {}, negotiations: {}, empire: { rival: { name: '', motto: '', news: [] }, buildings: [] }, missions: [], weeks: [], ranks: [], offers: [], skills: [], glossary: [], changelog: [], sandbox: [] }
 }
 
 export { content, contentError }
