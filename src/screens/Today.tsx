@@ -5,6 +5,8 @@ import { fmtNum } from '../lib/format'
 import { dayKey, daysBetween } from '../lib/dates'
 import { rivalCurve, rivalXpAt } from '../game/rival'
 import { ContractCard } from '../components/ContractCard'
+import { ExamCard } from '../components/ExamCard'
+import { examProgress } from '../game/exam'
 import { MissionCard } from '../components/MissionCard'
 import { HomeworkReminder } from '../components/HomeworkReminder'
 import { MorningReview } from '../components/MorningReview'
@@ -83,6 +85,8 @@ export default function Today({ game }: { game: Game }) {
           <Button variant="ghost" full className="mt-3" onClick={() => nav(`/lesson/${review.id}`)}>Лёгкая миссия: повторить «{review.title}»</Button>
         </Card>
       )}
+
+      {examProgress(plan, st).open && <ExamCard game={game} hideWhenPassed />}
 
       <HomeworkReminder game={game} />
 

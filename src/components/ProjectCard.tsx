@@ -9,7 +9,7 @@ import { Icon, Label } from './ui'
 export function ProjectCard({ weeks, contracts, reviews, onOpen }: { weeks: Week[]; contracts: Map<number, ContractResult>; reviews?: Record<number, MentorReview>; onOpen: (key: number) => void }) {
   const nav = useNavigate()
   const [open, setOpen] = useState(false)
-  const steps = weeks.filter((w) => w.contract.title)
+  const steps = weeks.filter((w) => w.contract.title && (!w.bonus || contracts.has(w.key ?? w.n)))
   if (steps.length === 0) return null
   const done = steps.filter((w) => contracts.has(w.key ?? w.n)).length
   const next = steps.find((w) => !contracts.has(w.key ?? w.n))

@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { content as baseContent } from '../content'
 import { savePlan, weekStatus } from '../game/engine'
+import { scheduledWeeks } from '../game/plan'
 import type { Game } from '../game/useGame'
 import { PlanEmbers } from '../components/PlanEmbers'
 import { ProjectCard } from '../components/ProjectCard'
+import { ExamCard } from '../components/ExamCard'
 import { Button, Title } from '../components/ui'
 import { PlanEditor } from './plan/PlanEditor'
 import { PlanMap } from './plan/PlanMap'
@@ -37,7 +39,7 @@ export default function Plan({ game }: { game: Game }) {
   return (
     <div className="stagger space-y-6">
       <div className="pt-2">
-        <Title>План на {c.weeks.length} недель</Title>
+        <Title>План на {scheduledWeeks(c.weeks)} недель{c.weeks.some((w) => w.bonus) ? ' и бонус' : ''}</Title>
         <p className="mt-1 text-[14px] text-muted">
           По плану сейчас неделя {game.weekNow}{p.planOffsetWeeks ? ` · план растянут на ${p.planOffsetWeeks} нед.` : ''}. Нажми на пункт карты, чтобы открыть неделю. Босс просыпается, когда пройдены все уроки недели.
         </p>
@@ -47,6 +49,8 @@ export default function Plan({ game }: { game: Game }) {
       <ProjectCard weeks={c.weeks} contracts={game.st.contracts} reviews={game.settings.mentorReviews} onOpen={setOpenKey} />
 
       <PlanMap game={game} statuses={statuses} focusKey={focusKey} onOpen={setOpenKey} />
+
+      <div className="relative z-[1] mx-auto w-full max-w-[440px]"><ExamCard game={game} /></div>
 
       {opened && <WeekSheet game={game} s={opened} onClose={() => setOpenKey(null)} onReorder={reorderLessons} />}
       <PlanEmbers paused={!!opened || pinAsk} />

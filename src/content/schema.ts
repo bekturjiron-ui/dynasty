@@ -68,6 +68,21 @@ export const DemoStepSchema = z.object({
 
 export const SkillSchema = z.enum(['basics', 'audience', 'economics', 'creative', 'meta', 'telegram', 'analytics', 'launch'])
 
+/** Вопрос итогового экзамена: обычное задание плюс навык, который он проверяет. */
+export const ExamQuestionSchema = ExerciseSchema.safeExtend({ id: z.string().min(1), skill: SkillSchema })
+export const ExamSchema = z.object({
+  /** Порог сдачи, % */
+  passPct: z.number().int().min(1).max(100),
+  /** Сколько вопросов каждого навыка попадает в одну попытку */
+  perSkill: z.number().int().min(1),
+  /** Награда — только за первую сдачу */
+  reward: z.object({ capital: z.number().min(0), xp: z.number().min(0) }),
+  questions: z.array(ExamQuestionSchema),
+})
+export type Exam = z.infer<typeof ExamSchema>
+export type ExamQuestion = z.infer<typeof ExamQuestionSchema>
+export type SkillId = z.infer<typeof SkillSchema>
+
 /** Вставка с YouTube: отрезок открытого урока. Без сети урок проходится по тексту. */
 export const VideoSchema = z.object({
   youtubeId: z.string().regex(/^[\w-]{11}$/),
@@ -257,6 +272,8 @@ export const WeekSchema = z.object({
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   act: z.string(),
   title: z.string(),
+  /** Бонусная неделя: вне графика, дедлайнов, соперника и обязательных шагов проекта. */
+  bonus: z.boolean().optional(),
   lessonIds: z.array(z.string()).default([]),
   bossId: z.string().optional(),
   negotiationId: z.string().optional(),
@@ -340,6 +357,7 @@ export type Content = {
   glossary: Term[]
   changelog: Release[]
   sandbox: Scenario[]
+  exam: Exam
 }
 
 /** Разбирает и проверяет сырые JSON-файлы контента. Бросает понятную ошибку. */
@@ -355,6 +373,7 @@ export function parseContent(raw: {
   glossary?: unknown
   changelog?: unknown
   sandbox?: unknown
+  exam: unknown
 }): Content {
   const lessons: Record<string, Lesson> = {}
   for (const [file, data] of Object.entries(raw.lessonFiles)) {
@@ -402,5 +421,7 @@ export function parseContent(raw: {
   if (new Set(changelog.map((r) => r.version)).size !== changelog.length) throw new Error('Версии: повторяются номера версий в changelog.json')
   const sandbox = z.array(ScenarioSchema).parse(raw.sandbox ?? [])
   if (new Set(sandbox.map((s) => s.id)).size !== sandbox.length) throw new Error('Песочница: повторяются id сценариев')
-  return { sandbox, lessons, bosses, negotiations, empire, weeks, missions: [], ranks, offers: offerFile.offers, skills, glossary, changelog }
+  const exam = ExamSchema.parse(raw.exam)
+  if (new Set(exam.questions.map((q) => q.id)).size !== exam.questions.length) throw new Error('Экзамен: повторяются id вопросов')
+  return { exam, sandbox, lessons, bosses, negotiations, empire, weeks, missions: [], ranks, offers: offerFile.offers, skills, glossary, changelog }
 }

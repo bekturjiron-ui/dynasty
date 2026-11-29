@@ -28,13 +28,13 @@ npm ci
    git fetch origin
    git merge origin/main
    ```
-2. Работаем, коммитим часто и мелко. Перед коммитом: `npm run validate` (если правили контент) и `npm run build`.
+2. Работаем, коммитим часто и мелко. Перед коммитом: `npm run validate` (если правили контент), `npm test` и `npm run build`.
 3. Пушим **свою ветку** (первый раз с `-u`):
    ```powershell
    git push -u origin claude/work      # Claude Code
    git push -u origin ag/work          # Antigravity
    ```
-   После push GitHub автоматически прогонит проверку `Check` (validate + build). Зелёная галочка = можно сливать.
+   После push GitHub автоматически прогонит проверку `Check` (validate + test + build). Зелёная галочка = можно сливать.
 4. Сливаете в `main`: на GitHub «Compare & pull request» → «Merge» (лучше «Squash and merge»). Или командой `gh pr create --fill` и `gh pr merge --squash`. Сразу после слияния запустится деплой.
 5. После слияния обеим веткам снова `git fetch origin` и `git merge origin/main`, чтобы они не отставали.
 

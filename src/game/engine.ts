@@ -1,6 +1,9 @@
 // Игровая логика: серия со щитом, текущая неделя, статусы, награды и повышение ранга.
 import { DEFAULT_SETTINGS } from '../defaults'
-import { db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
+import { allTables, db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
+import { SANDBOX_XP_LIMIT } from './sandbox'
+import { addReviewResult, clearLegacyReview, reviewState } from './review'
+import { buildExam, canStartExam, runFinished, runPct, validRun } from './exam'
 import { addDays, dayKey, daysBetween, weekStart } from '../lib/dates'
 import type { Content, Mission, Week } from '../content/schema'
 import { emitRankUp } from './events'
@@ -66,7 +69,7 @@ export type WeekStatus = {
 }
 
 /** Неделя «пройдена»: все уроки и босс (или переговоры). Контракт и миссии — задания в реальной жизни, они дорогу дальше не закрывают. */
-function weekPassed(week: Week, content: Content, st: State): boolean {
+export function weekPassed(week: Week, content: Content, st: State): boolean {
   const ids = week.lessonIds.filter((id) => content.lessons[id])
   const bossReady = !!(week.bossId && content.bosses[week.bossId])
   const negReady = !!(week.negotiationId && content.negotiations[week.negotiationId])
@@ -163,11 +166,10 @@ async function loadState(): Promise<State> {
 // Награды выдаются одной транзакцией: «был ли результат» и начисление не должны расходиться при двойном тапе.
 // Окно «новый титул» показываем после коммита, а не внутри транзакции.
 let pendingRank: { rank: number; title: string } | null = null
-const TX_TABLES = [db.player, db.activity, db.progress, db.bosses, db.contracts, db.missionResults, db.negotiations, db.reports, db.plan, db.settings]
 async function atomic<T>(fn: () => Promise<T>): Promise<T> {
   let r: T
   try {
-    r = await db.transaction('rw', TX_TABLES, fn)
+    r = await db.transaction('rw', allTables(), fn)
   } catch (e) {
     pendingRank = null
     throw e
@@ -337,7 +339,8 @@ async function saveWeeklyReportRaw(content: Content, r: WeeklyReport) {
   return gain
 }
 
-/** Прожитая неделя в песочнице. XP — один раз за сценарий, дальше обновляется только лучшая цена клиента. */
+/** Прожитая неделя в песочнице. XP — один раз за сценарий и только за первые SANDBOX_XP_LIMIT проектов;
+ *  дальше обновляется только лучшая цена клиента. */
 async function completeSandboxRaw(content: Content, id: string, cac?: number) {
   const scenario = content.sandbox.find((s) => s.id === id)
   if (!scenario) return { xp: 0 }
@@ -345,9 +348,63 @@ async function completeSandboxRaw(content: Content, id: string, cac?: number) {
   const prev = settings.sandbox?.[id]
   const best = [prev?.cac, cac].filter((x): x is number => x !== undefined)
   await db.settings.put({ ...settings, sandbox: { ...settings.sandbox, [id]: { at: prev?.at ?? new Date().toISOString(), cac: best.length ? Math.min(...best) : undefined } } })
-  const gain = prev ? { xp: 0 } : scenario.reward
-  if (!prev) await award(content, gain)
+  const paid = !prev && Object.keys(settings.sandbox ?? {}).length < SANDBOX_XP_LIMIT
+  const gain = paid ? scenario.reward : { xp: 0 }
+  if (paid) await award(content, gain)
   return gain
+}
+
+/** Новая попытка экзамена. Незаконченная попытка продолжается; новую можно начать раз в день (admin — без ограничения).
+ *  Попытка записывается сразу: выйти и набрать другие вопросы в тот же день нельзя. */
+async function startExamRaw(content: Content, seed: number, admin = false) {
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const exam = settings.exam ?? { attempts: 0 }
+  const today = dayKey()
+  const run = validRun(content.exam, exam.run)
+  if (run && !runFinished(run)) return true
+  if (!canStartExam(exam, today) && !admin) return false
+  await db.settings.put({ ...settings, exam: { ...exam, attempts: exam.attempts + 1, lastDay: today, run: { ids: buildExam(content.exam, seed), answers: [] } } })
+  return true
+}
+
+/** Ответ на вопрос номер index. Повторный вызов с тем же номером (двойной тап) ничего не меняет.
+ *  Последний ответ подводит итог: награда — только за первую сдачу. */
+async function answerExamRaw(content: Content, index: number, ok: boolean) {
+  const none = { capital: 0, xp: 0 }
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const exam = settings.exam
+  const run = validRun(content.exam, exam?.run)
+  if (!exam || !run || run.answers.length !== index || runFinished(run)) return none
+  const next = { ids: run.ids, answers: [...run.answers, ok] }
+  const done = runFinished(next)
+  const pct = done ? runPct(next) : 0
+  const passed = done && pct >= content.exam.passPct
+  const first = passed && !exam.passedAt
+  await db.settings.put({ ...settings, exam: { ...exam, run: next, bestPct: done ? Math.max(exam.bestPct ?? 0, pct) : exam.bestPct, passedAt: first ? new Date().toISOString() : exam.passedAt } })
+  const gain = first ? content.exam.reward : none
+  if (passed) await award(content, gain)
+  return gain
+}
+
+/** Имя на сертификате. */
+export async function setCertName(name: string) {
+  await db.transaction('rw', db.settings, async () => {
+    const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+    if (settings.exam) await db.settings.put({ ...settings, exam: { ...settings.exam, certName: name.slice(0, 60) } })
+  })
+}
+
+export const REVIEW_REWARD = { xp: 10 }
+
+/** Пройденный «Разбор утра»: XP и день серии — один раз в день. */
+async function completeReviewRaw(content: Content, lessonId: string, misses: number) {
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const today = dayKey()
+  const state = reviewState(settings.review)
+  if (!content.lessons[lessonId] || state.today?.day === today) return { xp: 0 }
+  await db.settings.put({ ...settings, review: addReviewResult(state, { day: today, lessonId, misses }) })
+  await award(content, REVIEW_REWARD)
+  return REVIEW_REWARD
 }
 
 export type BuyResult = { ok: true } | { ok: false; reason: 'owned' | 'rank' | 'capital' | 'missing' }
@@ -389,5 +446,13 @@ export const completeBoss = (...a: Parameters<typeof completeBossRaw>) => atomic
 export const completeContract = (...a: Parameters<typeof completeContractRaw>) => atomic(() => completeContractRaw(...a))
 export const completeNegotiation = (...a: Parameters<typeof completeNegotiationRaw>) => atomic(() => completeNegotiationRaw(...a))
 export const completeMission = (...a: Parameters<typeof completeMissionRaw>) => atomic(() => completeMissionRaw(...a))
+export const startExam = (...a: Parameters<typeof startExamRaw>) => atomic(() => startExamRaw(...a))
+export const answerExam = (...a: Parameters<typeof answerExamRaw>) => atomic(() => answerExamRaw(...a))
+export const completeReview = async (...a: Parameters<typeof completeReviewRaw>) => {
+  const gain = await atomic(() => completeReviewRaw(...a))
+  // память прошлых версий переезжает в базу; чистим только после записи
+  clearLegacyReview()
+  return gain
+}
 export const completeSandbox = (...a: Parameters<typeof completeSandboxRaw>) => atomic(() => completeSandboxRaw(...a))
 export const saveWeeklyReport = (...a: Parameters<typeof saveWeeklyReportRaw>) => atomic(() => saveWeeklyReportRaw(...a))

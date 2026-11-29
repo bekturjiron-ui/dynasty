@@ -3,7 +3,7 @@
 // Печатает ответы, чтобы их можно было вычитать глазами.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseContent, type Exercise, type Table } from '../src/content/schema'
+import { parseContent, SkillSchema, type Exercise, type Table } from '../src/content/schema'
 import { baseScope, checkSteps, exerciseScope, offerEconomy, resolveTable, withVars } from '../src/content/scope'
 import { checkAd } from '../src/content/adCheck'
 import { checkTarget, expectedValues, setCell } from '../src/content/sheetCheck'
@@ -23,7 +23,7 @@ const lessonFiles = Object.fromEntries(readdirSync(join(root, 'lessons')).filter
 let problems = 0
 const fail = (where: string, msg: string) => { problems++; console.log(`  ✗ ${where}: ${msg}`) }
 
-const content = parseContent({ lessonFiles, bosses: read('bosses.json'), negotiations: read('negotiations.json'), empire: read('empire.json'), plan: read('plan.json'), ranks: read('ranks.json'), offers: read('offers.json'), skills: read('skills.json'), glossary: read('glossary.json'), changelog: read('changelog.json'), sandbox: read('sandbox.json') })
+const content = parseContent({ lessonFiles, bosses: read('bosses.json'), negotiations: read('negotiations.json'), empire: read('empire.json'), plan: read('plan.json'), ranks: read('ranks.json'), offers: read('offers.json'), skills: read('skills.json'), glossary: read('glossary.json'), changelog: read('changelog.json'), sandbox: read('sandbox.json'), exam: read('exam.json') })
 const base = baseScope(content.offers)
 const WEEKS = 12
 
@@ -217,13 +217,17 @@ for (const n of Object.values(content.negotiations)) {
     else if (when > WEEKS) fail(b.id, 'доступна только после последней недели')
   }
   console.log(`  Капитал за ${WEEKS} недель по плану: ${capByWeek[WEEKS]} ₸, все постройки: ${spent} ₸`)
-  if (content.weeks.length !== WEEKS) fail('план', `недель ${content.weeks.length}, ожидается ${WEEKS}`)
+  const scheduled = content.weeks.filter((w) => !w.bonus)
+  if (scheduled.length !== WEEKS) fail('план', `недель ${scheduled.length} без бонусных, ожидается ${WEEKS}`)
+  if (content.weeks.some((w) => w.bonus && w.n <= WEEKS)) fail('план', 'бонусные недели стоят после основных')
   for (const w of content.weeks) if (!w.contract.rubric) fail(`неделя ${w.n}`, 'у контракта нет критериев проверки (contract.rubric)')
   for (const r of content.ranks) for (const k of r.promoteWhen.contracts) if (!content.weeks.some((w) => (w.key ?? w.n) === k)) fail(`титул ${r.n}`, `контракт ссылается на неделю с ключом ${k}, её нет в плане`)
 }
 
 console.log('Песочница: цена клиента за неделю (лучшая связка / стартовый бюджет, зерно 1…20)')
+if (new Set(content.sandbox.map((s) => s.title)).size !== content.sandbox.length) fail('песочница', 'повторяются названия проектов')
 for (const s of content.sandbox) {
+  for (const list of [s.audiences, s.creatives, s.offers]) if (new Set(list.map((x) => x.id)).size !== list.length) fail(`песочница ${s.id}`, 'повторяются id вариантов')
   const e = briefEconomy(scenarioBrief(s))
   const results: number[] = []
   for (const a of s.audiences) for (const c of s.creatives) for (const o of s.offers) {
@@ -244,6 +248,18 @@ for (const s of content.sandbox) {
   console.log(`  ${s.id}: лучшая ${Math.round(best)} ₸ (цель ${Math.round(e.targetCac)}, потолок ${Math.round(e.maxCac)}); в цели ${good} из ${results.length}, убыточных ${bad}`)
   if (!good) fail(`песочница ${s.id}`, 'ни одна связка не достигает целевой цены клиента')
   if (bad < results.length / 2) fail(`песочница ${s.id}`, 'убыточных связок меньше половины: выбирать нечего')
+}
+
+console.log('\nИтоговый экзамен:')
+{
+  const { questions, perSkill } = content.exam
+  for (const skill of SkillSchema.options) {
+    const n = questions.filter((q) => q.skill === skill).length
+    // меньше двойного набора — пересдача повторит те же вопросы
+    if (n < perSkill * 2) fail('экзамен', `навык ${skill}: вопросов ${n}, нужно хотя бы ${perSkill * 2}`)
+  }
+  for (const q of questions) checkExercise(`экзамен ${q.id}`, q, base, 'solo')
+  console.log(`  вопросов ${questions.length}, в попытке ${perSkill * SkillSchema.options.length}`)
 }
 
 console.log(problems ? `\n✗ Проблем: ${problems}` : '\n✓ Контент в порядке')

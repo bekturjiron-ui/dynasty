@@ -9,7 +9,7 @@ export const weekKey = (w: Week) => w.key ?? w.n
 /** Нумерация по порядку: n = позиция, key сохраняется. */
 export const renumber = (weeks: Week[]): Week[] => weeks.map((w, i) => ({ ...w, key: weekKey(w), n: i + 1 }))
 
-const MERGED_FIELDS = ['act', 'title', 'bossId', 'negotiationId', 'bossTitle', 'contract', 'resource', 'deadline'] as const
+const MERGED_FIELDS = ['act', 'title', 'bossId', 'negotiationId', 'bossTitle', 'contract', 'resource', 'deadline', 'bonus'] as const
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 
@@ -82,6 +82,9 @@ export const rankContracts = (rank: Rank, weeks: Week[]) => rank.promoteWhen.con
 
 /** Номер недели по текущему плану: уроки и боссы можно переставлять, а в контенте лежит исходный номер. */
 export const planWeekN = (weeks: Week[], has: (w: Week) => boolean, fallback: number) => weeks.find(has)?.n ?? fallback
+
+/** Недели графика: бонусные не растягивают срок курса. */
+export const scheduledWeeks = (weeks: Week[]) => weeks.filter((w) => !w.bonus).length
 
 /** Дедлайн недели: свой или конец недели по дате старта и растяжению. */
 export function deadlineOf(w: Week, startedAt: string, planOffsetWeeks = 0): string {

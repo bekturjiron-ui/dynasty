@@ -22,6 +22,7 @@ import Case from './screens/Case'
 import LessonScreen from './screens/Lesson'
 import BossScreen from './screens/Boss'
 import NegotiationScreen from './screens/Negotiation'
+import ExamScreen from './screens/Exam'
 
 const TABS = [
   { to: '/', label: 'Сегодня', icon: 'today' },
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/lesson/:id" element={<LessonScreen />} />
         <Route path="/boss/:id" element={<BossScreen />} />
         <Route path="/negotiation/:id" element={<NegotiationScreen />} />
+        <Route path="/exam" element={<ExamScreen />} />
         <Route path="*" element={tab((g) => <Today game={g} />)} />
       </Routes>
       <RankCeremony />

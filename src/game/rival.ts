@@ -12,9 +12,11 @@ const TYPICAL_BOSS_XP = 100
 export function rivalCurve(content: Content): number[] {
   const out = [0]
   let sum = 0
-  const total = content.weeks.length || TOTAL_WEEKS
+  // бонусные недели соперник не проходит: необязательное не должно отставанием висеть на игроке
+  const weeks = content.weeks.filter((w) => !w.bonus)
+  const total = weeks.length || TOTAL_WEEKS
   for (let n = 1; n <= total; n++) {
-    const w = content.weeks.find((x) => x.n === n)
+    const w = weeks[n - 1]
     const lessons = w?.lessonIds.filter((id) => content.lessons[id]) ?? []
     sum += lessons.length ? lessons.reduce((s, id) => s + content.lessons[id].reward.xp, 0) : TYPICAL_LESSONS_XP
     const boss = w?.bossId ? content.bosses[w.bossId] : undefined

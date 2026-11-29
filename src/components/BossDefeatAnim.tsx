@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadModel, loadThree } from '../lib/three-loader'
+import { Silhouette } from './BossToken'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -275,6 +276,8 @@ export function BossDefeatAnim({ bossId, title }: { bossId: string; title: strin
   const [playKey, setPlayKey] = useState(0)
   const [slashed, setSlashed] = useState(() => prefersReducedMotion())
   const src = `${BASE}art/bosses/${bossId}.webp`
+  // картинки у босса может ещё не быть: тогда режем силуэт, как на карте плана
+  const [noArt, setNoArt] = useState(false)
 
   const replay = () => {
     setSlashed(prefersReducedMotion())
@@ -296,10 +299,10 @@ export function BossDefeatAnim({ bossId, title }: { bossId: string; title: strin
         {/* Моделька босса: две половинки, которые разъезжаются по линии разреза */}
         <div key={`boss-${playKey}`} className={`bd-boss relative z-10 h-full w-full${slashed ? ' hit' : ''}`}>
           <div className={`bd-half bd-half-top absolute inset-0${slashed ? ' split' : ''}`}>
-            <img src={src} alt={title} draggable={false} className={`bd-img h-full w-full object-contain${slashed ? ' hit' : ''}`} />
+            {noArt ? <div className={`bd-img h-full w-full${slashed ? ' hit' : ''}`}><Silhouette lit /></div> : <img src={src} alt={title} draggable={false} onError={() => setNoArt(true)} className={`bd-img h-full w-full object-contain${slashed ? ' hit' : ''}`} />}
           </div>
           <div className={`bd-half bd-half-bot absolute inset-0${slashed ? ' split' : ''}`} aria-hidden="true">
-            <img src={src} alt="" draggable={false} className={`bd-img h-full w-full object-contain${slashed ? ' hit' : ''}`} />
+            {noArt ? <div className={`bd-img h-full w-full${slashed ? ' hit' : ''}`}><Silhouette lit /></div> : <img src={src} alt="" draggable={false} className={`bd-img h-full w-full object-contain${slashed ? ' hit' : ''}`} />}
           </div>
           {slashed && <div className="bd-hit-flash pointer-events-none absolute inset-0 rounded-full" aria-hidden="true" />}
         </div>

@@ -55,7 +55,7 @@ export function WeekSheet({ game, s, onClose, onReorder }: { game: Game; s: Week
             <Label>{w.act}</Label>
             <div className="font-serif text-[22px] leading-snug">{w.title}</div>
             <div className="mt-0.5 text-[12px] text-muted">
-              до {fmtDate(deadlineOf(w, p.startedAt, p.planOffsetWeeks))} · {s.lessonsTotal ? `уроки ${s.lessonsDone}/${s.lessonsTotal}` : 'уроки готовятся'}
+              {w.bonus ? 'бонус, без срока' : `до ${fmtDate(deadlineOf(w, p.startedAt, p.planOffsetWeeks))}`} · {s.lessonsTotal ? `уроки ${s.lessonsDone}/${s.lessonsTotal}` : 'уроки готовятся'}
               {s.locked ? ' · откроется после предыдущей недели' : ''}
               {s.missions.length ? ` · миссии ${s.missionsDone}/${s.missions.length}` : ''}{s.contractDone ? ' · контракт ✓' : ''}
             </div>

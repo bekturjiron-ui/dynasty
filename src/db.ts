@@ -42,7 +42,13 @@ export type ProjectBrief = { name: string; niche: string; avgCheck: number; marg
 export type MentorReview = { verdict: 'ok' | 'rework'; text: string; at: string }
 /** Пройденный сценарий песочницы: когда впервые и лучшая цена клиента. */
 export type SandboxResult = { at: string; cac?: number }
-export type Settings = { id: 'main'; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string>; mentorReviews?: Record<number, MentorReview>; sandbox?: Record<string, SandboxResult> }
+/** Итоговый экзамен. run — текущая или последняя попытка (ответы по порядку), закончена, когда ответов столько же, сколько вопросов. */
+export type ExamState = { attempts: number; lastDay?: string; run?: { ids: string[]; answers: boolean[] }; bestPct?: number; passedAt?: string; certName?: string }
+/** «Разбор утра»: сколько раз по уроку отвечали сразу и с промахами, и результат за последний день. */
+export type ReviewStats = Record<string, { miss: number; ok: number }>
+export type ReviewDay = { day: string; lessonId: string; misses: number }
+export type ReviewState = { stats: ReviewStats; today?: ReviewDay }
+export type Settings = { id: 'main'; review?: ReviewState; exam?: ExamState; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string>; mentorReviews?: Record<number, MentorReview>; sandbox?: Record<string, SandboxResult> }
 
 /** Цифры рекламной кампании за неделю плана. */
 export type WeeklyReport = {
@@ -95,6 +101,24 @@ export type NegotiationResult = {
   reputationGiven?: number
 }
 
+/** Единый список таблиц базы с их ключами: по нему идут бэкап, транзакции наград и рестарт.
+ *  Новую таблицу добавляй сюда и в новую версию схемы ниже — тест сверяет, что списки совпадают. */
+export const TABLE_KEYS = {
+  player: 'id',
+  progress: 'lessonId',
+  bosses: 'bossId',
+  contracts: 'week',
+  activity: 'day',
+  settings: 'id',
+  reports: 'week',
+  negotiations: 'id',
+  buildings: 'id',
+  plan: 'id',
+  missionResults: 'id',
+} as const
+export type TableName = keyof typeof TABLE_KEYS
+export const TABLE_NAMES = Object.keys(TABLE_KEYS) as TableName[]
+
 class DynastyDB extends Dexie {
   player!: EntityTable<Player, 'id'>
   progress!: EntityTable<Progress, 'lessonId'>
@@ -135,6 +159,8 @@ class DynastyDB extends Dexie {
 }
 
 export const db = new DynastyDB()
+
+export const allTables = () => TABLE_NAMES.map((t) => db.table(t))
 
 export async function getSettings(): Promise<Settings> {
   return (await db.settings.get('main')) ?? DEFAULT_SETTINGS
