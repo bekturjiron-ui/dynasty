@@ -1,44 +1,38 @@
-import type { Exercise, Lesson } from '../content/schema'
-import type { Progress } from '../db'
+import type { Content, Exercise, Lesson, SkillId } from '../content/schema'
+import type { Progress, ReviewDay, ReviewState, ReviewStats, Settings } from '../db'
 
-/** «Разбор утра»: один вопрос в день из уже пройденных уроков. Чаще достаются те, где игрок брал подсказки или ошибался.
- *  Хранится на этом телефоне (localStorage), в базу и бэкап не входит: это повторение, а не прогресс. */
-const STATS_KEY = 'dynasty-review'
-const DAY_KEY = 'dynasty-review-day'
+/** «Разбор утра»: один вопрос в день из уже пройденных уроков — выбор, расчёт или таблица.
+ *  Чаще достаются уроки, где игрок брал подсказки или промахивался, и темы, которые идут труднее остальных. */
 
-export type ReviewStats = Record<string, { miss: number; ok: number }>
-export type ReviewDay = { day: string; lessonId: string; misses: number }
+/** Ключи версий до 0.10: тогда разбор жил только в памяти телефона. */
+const LEGACY_STATS = 'dynasty-review'
+const LEGACY_DAY = 'dynasty-review-day'
 
-function read<T>(key: string, fallback: T): T {
+function readLegacy<T>(key: string): T | undefined {
   try {
     const raw = localStorage.getItem(key)
-    return raw ? (JSON.parse(raw) as T) : fallback
+    return raw ? (JSON.parse(raw) as T) : undefined
   } catch {
-    return fallback
+    return undefined
   }
 }
-function write(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* без памяти повторение просто не запомнится */ }
+export function clearLegacyReview() {
+  try { localStorage.removeItem(LEGACY_STATS); localStorage.removeItem(LEGACY_DAY) } catch { /* хранилища нет — и чистить нечего */ }
 }
 
-export const loadReviewStats = (): ReviewStats => read<ReviewStats>(STATS_KEY, {})
-
-/** Результат сегодняшнего разбора, если он уже сделан. */
-export function loadReviewToday(day: string): ReviewDay | null {
-  const d = read<ReviewDay | null>(DAY_KEY, null)
-  return d && d.day === day ? d : null
+/** Память разбора из настроек; пока там пусто — из старых ключей телефона. */
+export function reviewState(saved: ReviewState | undefined): ReviewState {
+  return saved ?? { stats: readLegacy<ReviewStats>(LEGACY_STATS) ?? {}, today: readLegacy<ReviewDay>(LEGACY_DAY) }
 }
 
-export function saveReviewResult(day: string, lessonId: string, misses: number) {
-  write(DAY_KEY, { day, lessonId, misses } satisfies ReviewDay)
-  const stats = loadReviewStats()
-  const s = stats[lessonId] ?? { miss: 0, ok: 0 }
-  stats[lessonId] = misses > 0 ? { ...s, miss: s.miss + 1 } : { ...s, ok: s.ok + 1 }
-  write(STATS_KEY, stats)
+export function addReviewResult(state: ReviewState, result: ReviewDay): ReviewState {
+  const s = state.stats[result.lessonId] ?? { miss: 0, ok: 0 }
+  const next = result.misses > 0 ? { ...s, miss: s.miss + 1 } : { ...s, ok: s.ok + 1 }
+  return { stats: { ...state.stats, [result.lessonId]: next }, today: result }
 }
 
-/** Упражнение на выбор из урока: оно одинаково работает без чисел и таблиц. */
-export const choiceOf = (l: Lesson): Exercise | undefined => [l.solo, l.guided].find((e) => e?.choice)
+/** Задания урока, которые годятся для разбора. Тексты объявлений не берём: писать их на ходу долго. */
+export const reviewTasks = (l: Lesson): Exercise[] => [l.solo, l.guided].filter((e) => !e.textCheck)
 
 /** Детерминированный «случайный» выбор на день: до полуночи вопрос не меняется. */
 function seeded(seed: string): () => number {
@@ -64,19 +58,36 @@ export function weightOf(p: Progress, s: { miss: number; ok: number } | undefine
   return Math.max(0.3, w)
 }
 
-export function pickReview(lessons: Record<string, Lesson>, progress: Map<string, Progress>, stats: ReviewStats, day: string): { lesson: Lesson; ex: Exercise } | null {
+/** Насколько тема идёт трудно: непогашенные промахи разбора и вопросы последней попытки экзамена без очка. */
+export function weakSkills(content: Content, stats: ReviewStats, exam: Settings['exam']): Partial<Record<SkillId, number>> {
+  const out: Partial<Record<SkillId, number>> = {}
+  const add = (skill: SkillId, n: number) => { out[skill] = (out[skill] ?? 0) + n }
+  for (const [id, s] of Object.entries(stats)) {
+    const l = content.lessons[id]
+    if (l) add(l.skill, Math.max(0, s.miss - s.ok))
+  }
+  const run = exam?.run
+  run?.answers.forEach((ok, i) => {
+    const q = content.exam.questions.find((x) => x.id === run.ids[i])
+    if (q && !ok) add(q.skill, 1)
+  })
+  return out
+}
+
+export function pickReview(lessons: Record<string, Lesson>, progress: Map<string, Progress>, stats: ReviewStats, day: string, weak: Partial<Record<SkillId, number>> = {}): { lesson: Lesson; ex: Exercise } | null {
   const pool = [...progress.values()]
     .map((p) => ({ p, lesson: lessons[p.lessonId] }))
-    .filter((x): x is { p: Progress; lesson: Lesson } => !!x.lesson && !!choiceOf(x.lesson))
+    .filter((x): x is { p: Progress; lesson: Lesson } => !!x.lesson && reviewTasks(x.lesson).length > 0)
     .sort((a, b) => a.p.lessonId.localeCompare(b.p.lessonId))
   if (pool.length === 0) return null
-  const weights = pool.map((x) => weightOf(x.p, stats[x.p.lessonId]))
+  const weights = pool.map((x) => weightOf(x.p, stats[x.p.lessonId]) + Math.min(4, weak[x.lesson.skill] ?? 0) * 0.5)
   const total = weights.reduce((a, b) => a + b, 0)
-  let r = seeded(day)() * total
-  for (let i = 0; i < pool.length; i++) {
-    r -= weights[i]
-    if (r <= 0) return { lesson: pool[i].lesson, ex: choiceOf(pool[i].lesson)! }
-  }
-  const last = pool[pool.length - 1]
-  return { lesson: last.lesson, ex: choiceOf(last.lesson)! }
+  const rnd = seeded(day)
+  let r = rnd() * total
+  let i = 0
+  while (i < pool.length - 1 && (r -= weights[i]) > 0) i++
+  const { lesson } = pool[i]
+  // расчёт и таблицу берём вдвое охотнее выбора: их труднее вспомнить по памяти
+  const tasks = reviewTasks(lesson).flatMap((e) => (e.choice ? [e] : [e, e]))
+  return { lesson, ex: tasks[Math.floor(rnd() * tasks.length)] }
 }

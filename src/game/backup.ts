@@ -48,6 +48,15 @@ const KEYS: Record<(typeof TABLES)[number], string> = { player: 'id', progress: 
 /** Встроенный файл без параметров типа: так его пишет exportState (у файла с телефона тип бывает пустым — тогда octet-stream). */
 const PHOTO_DATA_URL = /^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]*$/i
 
+function isReviewState(x: unknown) {
+  const r = x as { stats?: unknown; today?: Record<string, unknown> } | null
+  if (!r || typeof r !== 'object' || !r.stats || typeof r.stats !== 'object') return false
+  const counts = Object.values(r.stats as Record<string, { miss?: unknown; ok?: unknown } | null>)
+  if (!counts.every((c) => !!c && typeof c.miss === 'number' && typeof c.ok === 'number')) return false
+  const t = r.today
+  return t === undefined || (!!t && typeof t.day === 'string' && typeof t.lessonId === 'string' && typeof t.misses === 'number')
+}
+
 function isExamState(x: unknown) {
   if (!x || typeof x !== 'object') return false
   const e = x as Record<string, unknown>
@@ -75,6 +84,7 @@ function validateBackup(data: Record<string, unknown>) {
   }
   for (const s of (data.settings ?? []) as Record<string, unknown>[]) {
     if (s.exam !== undefined && !isExamState(s.exam)) throw new Error('Файл повреждён: результат экзамена не читается')
+    if (s.review !== undefined && !isReviewState(s.review)) throw new Error('Файл повреждён: разбор утра не читается')
   }
   const players = (data.player ?? []) as Record<string, unknown>[]
   if (players.length > 1) throw new Error('Файл повреждён: игроков больше одного')

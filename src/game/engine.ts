@@ -2,6 +2,7 @@
 import { DEFAULT_SETTINGS } from '../defaults'
 import { db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
 import { SANDBOX_XP_LIMIT } from './sandbox'
+import { addReviewResult, clearLegacyReview, reviewState } from './review'
 import { buildExam, canStartExam, runFinished, runPct, validRun } from './exam'
 import { addDays, dayKey, daysBetween, weekStart } from '../lib/dates'
 import type { Content, Mission, Week } from '../content/schema'
@@ -394,6 +395,19 @@ export async function setCertName(name: string) {
   })
 }
 
+export const REVIEW_REWARD = { xp: 10 }
+
+/** Пройденный «Разбор утра»: XP и день серии — один раз в день. */
+async function completeReviewRaw(content: Content, lessonId: string, misses: number) {
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const today = dayKey()
+  const state = reviewState(settings.review)
+  if (!content.lessons[lessonId] || state.today?.day === today) return { xp: 0 }
+  await db.settings.put({ ...settings, review: addReviewResult(state, { day: today, lessonId, misses }) })
+  await award(content, REVIEW_REWARD)
+  return REVIEW_REWARD
+}
+
 export type BuyResult = { ok: true } | { ok: false; reason: 'owned' | 'rank' | 'capital' | 'missing' }
 
 /** Покупка постройки: нужен и титул, и Капитал. Списание и запись — одной транзакцией.
@@ -435,5 +449,11 @@ export const completeNegotiation = (...a: Parameters<typeof completeNegotiationR
 export const completeMission = (...a: Parameters<typeof completeMissionRaw>) => atomic(() => completeMissionRaw(...a))
 export const startExam = (...a: Parameters<typeof startExamRaw>) => atomic(() => startExamRaw(...a))
 export const answerExam = (...a: Parameters<typeof answerExamRaw>) => atomic(() => answerExamRaw(...a))
+export const completeReview = async (...a: Parameters<typeof completeReviewRaw>) => {
+  const gain = await atomic(() => completeReviewRaw(...a))
+  // память прошлых версий переезжает в базу; чистим только после записи
+  clearLegacyReview()
+  return gain
+}
 export const completeSandbox = (...a: Parameters<typeof completeSandboxRaw>) => atomic(() => completeSandboxRaw(...a))
 export const saveWeeklyReport = (...a: Parameters<typeof saveWeeklyReportRaw>) => atomic(() => saveWeeklyReportRaw(...a))
