@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { foundHouse } from './game/engine'
 import { useGame, type Game } from './game/useGame'
-import { Button, Icon, Label, Seal } from './components/ui'
+import { Button, Icon, Label } from './components/ui'
 import { content } from './content'
 import { GlossaryProvider } from './components/Glossary'
 import { RankCeremony } from './components/RankCeremony'
@@ -81,7 +81,7 @@ function Shell({ children, game }: { children: ReactNode; game: Game }) {
       {/* Боковое меню: планшет и ПК */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-white/5 bg-ink/85 p-4 backdrop-blur-md md:flex">
         <div className="mb-6 flex items-center gap-2 pt-2">
-          <span className="text-gold-soft"><Seal size={30} /></span>
+          <img src="./art/ui/logo.webp" alt="" aria-hidden width={48} height={42} className="h-auto w-12 shrink-0" />
           <span className="gold-text font-serif text-[22px] leading-none">Династия</span>
         </div>
         <nav className="space-y-1">
