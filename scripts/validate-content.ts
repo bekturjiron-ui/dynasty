@@ -12,7 +12,6 @@ import { render, hasBrokenTemplate } from '../src/lib/template'
 import { fmtUnit } from '../src/lib/format'
 import { jitterVars } from '../src/game/jitter'
 import { choose, negScope, outcome, startNeg, type NegState } from '../src/game/negotiation'
-import { rivalCurve } from '../src/game/rival'
 import { briefEconomy } from '../src/game/diagnose'
 import { SANDBOX_DAYS, playDay, scenarioBrief, totals, type Run } from '../src/game/sandbox'
 
@@ -189,10 +188,9 @@ for (const n of Object.values(content.negotiations)) {
     for (const bs of b.skills) if (!bs.weeks.every((k) => seen.has(k))) fail(b.id, `навык постройки «${bs.title}» ссылается на неделю вне навыков`)
 }
 
-// ---------- Империя: экономика построек и соперник ----------
+// ---------- Империя: экономика построек ----------
 {
-  const curve = rivalCurve(content)
-  console.log(`\nСоперник «${content.empire.rival.name}»: XP к неделям 3/6/9/12 — ${[3, 6, 9, 12].map((w) => curve[w]).join(' / ')}`)
+  console.log('\nИмперия: постройки по плану')
   // Капитал игрока, идущего ровно по плану: уроки без подсказок + боссы + контракты (типичная неделя без контента — как неделя 1)
   const capByWeek = [0]
   for (let n = 1; n <= WEEKS; n++) {

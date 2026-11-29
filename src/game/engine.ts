@@ -309,7 +309,7 @@ export const syncRank = (content: Content) => atomic(async () => {
 export async function resetPlan() {
   await db.plan.delete('main')
 }
-/** «Растянуть план на N недель»: сдвигает текущую неделю, дедлайны и график соперника. */
+/** «Растянуть план на N недель»: сдвигает текущую неделю и дедлайны. */
 export async function setPlanOffset(weeks: number) {
   const p = await db.player.get('me')
   if (p) await db.player.put({ ...p, planOffsetWeeks: Math.max(0, Math.min(TOTAL_WEEKS, Math.round(weeks))) })

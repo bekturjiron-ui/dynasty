@@ -1,9 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { content, contentError } from '../content'
 import type { Game } from '../game/useGame'
-import { fmtNum } from '../lib/format'
-import { dayKey, daysBetween } from '../lib/dates'
-import { rivalCurve, rivalXpAt } from '../game/rival'
 import { ContractCard } from '../components/ContractCard'
 import { ExamCard } from '../components/ExamCard'
 import { examProgress } from '../game/exam'
@@ -39,14 +36,6 @@ export default function Today({ game }: { game: Game }) {
             <RankBadge n={rank.rank?.n ?? 1} size={64} className="-my-2 -ml-1 drop-shadow-[0_6px_14px_rgba(0,0,0,0.6)]" />
             <h1 className="gold-text min-w-0 font-serif text-[40px] leading-none md:text-[44px]">{rank.rank?.title}</h1>
           </div>
-          {(() => {
-            const lead = player.xp - rivalXpAt(rivalCurve(plan), daysBetween(player.startedAt, dayKey()) + 1, player.planOffsetWeeks ?? 0)
-            return (
-              <button onClick={() => nav('/empire')} className="relative mt-2.5 block text-left text-[14px] text-parch/90">
-                {content.empire.rival.name}: {lead >= 0 ? <span className="text-gain">ты впереди на {fmtNum(lead)} XP</span> : <span className="text-loss">впереди тебя на {fmtNum(-lead)} XP</span>}&nbsp;›
-              </button>
-            )
-          })()}
         </div>
       </div>
 

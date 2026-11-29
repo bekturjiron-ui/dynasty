@@ -7,7 +7,6 @@ import {
   CONTRACT_REWARD, foundHouse, lessonLocked, REVIEW_REWARD, saveWeeklyReport, startExam, weekLocked, type State,
 } from '../src/game/engine'
 import { buildExam, examProgress, scoreBySkill } from '../src/game/exam'
-import { rivalCurve } from '../src/game/rival'
 import { SANDBOX_XP_LIMIT } from '../src/game/sandbox'
 import { scheduledWeeks } from '../src/game/plan'
 
@@ -151,10 +150,9 @@ describe('открытие уроков и недель', () => {
 })
 
 describe('бонусная неделя', () => {
-  it('не входит в график и не двигает соперника', () => {
+  it('не входит в график', () => {
     expect(content.weeks.some((w) => w.bonus)).toBe(true)
     expect(scheduledWeeks(content.weeks)).toBe(12)
-    expect(rivalCurve(content)).toHaveLength(13)
   })
 
   it('открывается после основных и не нужна для экзамена', () => {

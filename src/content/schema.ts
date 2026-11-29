@@ -187,7 +187,6 @@ export const BuildingSchema = z.object({
   skills: z.array(BuildingSkillSchema).min(1),
 })
 export const EmpireSchema = z.object({
-  rival: z.object({ name: z.string(), motto: z.string(), news: z.array(z.object({ week: z.number().int(), text: z.string() })) }),
   buildings: z.array(BuildingSchema).min(1),
 })
 /** Навык для Арсенала: группа недель плана (Week.key), по урокам которых считается уровень */
@@ -272,7 +271,7 @@ export const WeekSchema = z.object({
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   act: z.string(),
   title: z.string(),
-  /** Бонусная неделя: вне графика, дедлайнов, соперника и обязательных шагов проекта. */
+  /** Бонусная неделя: вне графика, дедлайнов и обязательных шагов проекта. */
   bonus: z.boolean().optional(),
   lessonIds: z.array(z.string()).default([]),
   bossId: z.string().optional(),
@@ -407,7 +406,7 @@ export function parseContent(raw: {
     if (w.bossId && !bosses[w.bossId]) throw new Error(`Неделя ${w.n}: нет босса ${w.bossId}`)
     if (w.negotiationId && !negotiations[w.negotiationId]) throw new Error(`Неделя ${w.n}: нет переговоров ${w.negotiationId}`)
   }
-  const empire = EmpireSchema.parse(raw.empire ?? { rival: { name: 'Соперник', motto: '', news: [] }, buildings: [{ id: 'lavka', title: 'Лавка', cost: 0, minRank: 1, x: 70, y: 230, kind: 'shop', text: '' }] })
+  const empire = EmpireSchema.parse(raw.empire ?? { buildings: [{ id: 'lavka', title: 'Лавка', cost: 0, minRank: 1, x: 70, y: 230, kind: 'shop', text: '' }] })
   const bIds = new Set(empire.buildings.map((b) => b.id))
   if (bIds.size !== empire.buildings.length) throw new Error('Империя: повторяются id построек')
   for (const b of empire.buildings)
