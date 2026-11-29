@@ -1,5 +1,5 @@
 import { content } from '../content'
-import { db } from '../db'
+import { allTables, db, TABLE_NAMES } from '../db'
 import { dayKey } from '../lib/dates'
 import { emitRankUp } from './events'
 import { clearLegacyReview } from './review'
@@ -90,10 +90,11 @@ export async function resetAll() {
  *  имя Дома тоже. Дата начала ставится заново. */
 export async function restartGame() {
   clearLegacyReview()
-  await db.transaction('rw', [db.player, db.progress, db.bosses, db.contracts, db.activity, db.reports, db.negotiations, db.buildings, db.missionResults, db.settings], async () => {
+  await db.transaction('rw', allTables(), async () => {
     await db.settings.toCollection().modify((s) => { delete s.mentorReviews; delete s.sandbox; delete s.exam; delete s.review })
     const p = await db.player.get('me')
-    await Promise.all([db.progress.clear(), db.bosses.clear(), db.contracts.clear(), db.activity.clear(), db.reports.clear(), db.negotiations.clear(), db.buildings.clear(), db.missionResults.clear()])
+    // всё нажитое — с нуля; игрока пишем заново ниже, настройки и план наставника остаются
+    await Promise.all(TABLE_NAMES.filter((t) => !['player', 'settings', 'plan'].includes(t)).map((t) => db.table(t).clear()))
     await db.player.put({
       id: 'me',
       houseName: p?.houseName ?? 'Мой Дом',

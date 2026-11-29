@@ -1,6 +1,6 @@
 // Игровая логика: серия со щитом, текущая неделя, статусы, награды и повышение ранга.
 import { DEFAULT_SETTINGS } from '../defaults'
-import { db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
+import { allTables, db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
 import { SANDBOX_XP_LIMIT } from './sandbox'
 import { addReviewResult, clearLegacyReview, reviewState } from './review'
 import { buildExam, canStartExam, runFinished, runPct, validRun } from './exam'
@@ -166,11 +166,10 @@ async function loadState(): Promise<State> {
 // Награды выдаются одной транзакцией: «был ли результат» и начисление не должны расходиться при двойном тапе.
 // Окно «новый титул» показываем после коммита, а не внутри транзакции.
 let pendingRank: { rank: number; title: string } | null = null
-const TX_TABLES = [db.player, db.activity, db.progress, db.bosses, db.contracts, db.missionResults, db.negotiations, db.reports, db.plan, db.settings]
 async function atomic<T>(fn: () => Promise<T>): Promise<T> {
   let r: T
   try {
-    r = await db.transaction('rw', TX_TABLES, fn)
+    r = await db.transaction('rw', allTables(), fn)
   } catch (e) {
     pendingRank = null
     throw e

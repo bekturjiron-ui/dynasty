@@ -53,13 +53,15 @@ if (!changed.length) { say('Нет изменений относительно m
 const outside = changed.filter((f) => !ZONE.some((z) => f.startsWith(z)))
 say(`2/6 изменено файлов: ${changed.length}. Вне зоны: ${outside.length ? outside.join(', ') : 'нет'}`)
 
-say('3/6 проверки (validate + build)…')
+say('3/6 проверки (validate + build + test)…')
 if (changed.some((f) => f.startsWith('content/'))) {
   const v = npm('validate')
   if (v.status !== 0) die('validate не прошёл:\n' + (v.stdout || '') + (v.stderr || ''))
 }
 const b = npm('build')
 if (b.status !== 0) die('build не прошёл:\n' + (b.stdout || '').slice(-1500) + (b.stderr || ''))
+const t = npm('test')
+if (t.status !== 0) die('тесты не прошли:\n' + (t.stdout || '').slice(-1500) + (t.stderr || ''))
 
 if (dry) {
   say(`\n[dry] Дальше было бы: push ветки ${branch}, PR в main, ${outside.length ? 'остановка (файлы вне зоны, ждём владельца)' : 'ожидание Check и слияние'}.`)

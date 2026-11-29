@@ -101,6 +101,24 @@ export type NegotiationResult = {
   reputationGiven?: number
 }
 
+/** Единый список таблиц базы с их ключами: по нему идут бэкап, транзакции наград и рестарт.
+ *  Новую таблицу добавляй сюда и в новую версию схемы ниже — тест сверяет, что списки совпадают. */
+export const TABLE_KEYS = {
+  player: 'id',
+  progress: 'lessonId',
+  bosses: 'bossId',
+  contracts: 'week',
+  activity: 'day',
+  settings: 'id',
+  reports: 'week',
+  negotiations: 'id',
+  buildings: 'id',
+  plan: 'id',
+  missionResults: 'id',
+} as const
+export type TableName = keyof typeof TABLE_KEYS
+export const TABLE_NAMES = Object.keys(TABLE_KEYS) as TableName[]
+
 class DynastyDB extends Dexie {
   player!: EntityTable<Player, 'id'>
   progress!: EntityTable<Progress, 'lessonId'>
@@ -141,6 +159,8 @@ class DynastyDB extends Dexie {
 }
 
 export const db = new DynastyDB()
+
+export const allTables = () => TABLE_NAMES.map((t) => db.table(t))
 
 export async function getSettings(): Promise<Settings> {
   return (await db.settings.get('main')) ?? DEFAULT_SETTINGS
