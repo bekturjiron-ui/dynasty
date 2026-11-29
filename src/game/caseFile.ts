@@ -31,7 +31,7 @@ export type CaseModel = {
 
 export function buildCase(weeks: Week[], contracts: Map<number, ContractResult>, project: ProjectBrief, reports: WeeklyReport[], notes: Record<number, string> = {}, reviews: Record<number, MentorReview> = {}): CaseModel {
   const steps: CaseStep[] = weeks
-    .filter((w) => w.contract.title)
+    .filter((w) => w.contract.title && (!w.bonus || contracts.has(w.key ?? w.n)))
     .map((w) => {
       const key = w.key ?? w.n
       const r = contracts.get(key)

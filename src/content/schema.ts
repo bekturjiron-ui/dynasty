@@ -272,6 +272,8 @@ export const WeekSchema = z.object({
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   act: z.string(),
   title: z.string(),
+  /** Бонусная неделя: вне графика, дедлайнов, соперника и обязательных шагов проекта. */
+  bonus: z.boolean().optional(),
   lessonIds: z.array(z.string()).default([]),
   bossId: z.string().optional(),
   negotiationId: z.string().optional(),

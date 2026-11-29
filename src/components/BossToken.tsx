@@ -6,7 +6,7 @@ const BASE = import.meta.env.BASE_URL
 export type BossState = 'locked' | 'ready' | 'done'
 
 /** Силуэт в капюшоне: показывается, пока нет картинки босса (public/art/bosses/<id>.webp). */
-function Silhouette({ lit }: { lit: boolean }) {
+export function Silhouette({ lit }: { lit: boolean }) {
   return (
     <svg viewBox="0 0 100 125" className="h-full w-full" aria-hidden>
       <defs>

@@ -4,7 +4,7 @@ import { db, DEFAULT_SETTINGS, type Settings } from '../db'
 import { content } from '../content'
 import { baseScope } from '../content/scope'
 import { computeStreak, currentWeek, focusWeek, rankProgress, type State } from './engine'
-import { effectiveContent } from './plan'
+import { effectiveContent, scheduledWeeks } from './plan'
 
 /** Всё живое состояние игры из IndexedDB, пересчитывается при каждом изменении. */
 export function useGame() {
@@ -40,7 +40,7 @@ export function useGame() {
     const scope = baseScope(content.offers)
     const streak = computeStreak(data.activity.map((a) => a.day))
     const player = data.player
-    const now = player ? currentWeek(player, undefined, eff.weeks.length) : 1
+    const now = player ? currentWeek(player, undefined, scheduledWeeks(eff.weeks)) : 1
     return {
       loading: false as const,
       content: eff,
