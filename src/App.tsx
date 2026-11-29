@@ -8,6 +8,7 @@ import { RankCeremony } from './components/RankCeremony'
 import { ResourceBar } from './components/ResourceBar'
 import { VersionBadge } from './components/ChangelogModal'
 import { StageBackdrop } from './components/StageBackdrop'
+import { prefetchRankVideo } from './game/rankupVideo'
 import Today from './screens/Today'
 import Plan from './screens/Plan'
 // Империя тянет Recharts — грузим её отдельным куском, только когда открыли вкладку
@@ -66,6 +67,9 @@ export default function App() {
 function Shell({ children, game }: { children: ReactNode; game: Game }) {
   const loc = useLocation()
   const p = game.player
+  // ролик церемонии следующего титула заранее в кэш: покажется сразу и без сети
+  const nextRank = game.rank?.next?.n
+  useEffect(() => { if (nextRank) { const t = setTimeout(() => prefetchRankVideo(nextRank), 4000); return () => clearTimeout(t) } }, [nextRank])
   const link = (vertical: boolean) => ({ isActive }: { isActive: boolean }) =>
     vertical
       ? `flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors ${isActive ? 'tab-active bg-gold/15 text-gold-soft' : 'text-muted hover:text-parch'}`
