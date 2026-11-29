@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadModel, loadThree } from '../lib/three-loader'
 import { Silhouette } from './BossToken'
+import { SoundButton } from './SoundButton'
+import { loadSfx, playSfx, setSoundOn, soundOn } from '../game/sound'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -13,10 +15,12 @@ function prefersReducedMotion() {
  * сверху-справа налево-вниз. В точке пересечения центра вызывает onSlash.
  * После завершения дуги цикл rAF останавливается (0% GPU в простое).
  */
-function SwordSlash3D({ playKey, onSlash }: { playKey: number; onSlash: () => void }) {
+function SwordSlash3D({ playKey, onSwing, onSlash }: { playKey: number; onSwing: () => void; onSlash: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const onSlashRef = useRef(onSlash)
   onSlashRef.current = onSlash
+  const onSwingRef = useRef(onSwing)
+  onSwingRef.current = onSwing
 
   useEffect(() => {
     if (prefersReducedMotion()) return
@@ -88,6 +92,7 @@ function SwordSlash3D({ playKey, onSlash }: { playKey: number; onSlash: () => vo
 
         const t0 = performance.now()
         let slashFired = false
+        onSwingRef.current()
 
         const tick = (now: number) => {
           if (disposed) return
@@ -141,7 +146,7 @@ function SwordSlash3D({ playKey, onSlash }: { playKey: number; onSlash: () => vo
 
         raf = requestAnimationFrame(tick)
       } catch {
-        if (!disposed) setTimeout(() => onSlashRef.current(), 280)
+        if (!disposed) { onSwingRef.current(); setTimeout(() => onSlashRef.current(), 280) }
       }
     })()
 
@@ -279,13 +284,41 @@ export function BossDefeatAnim({ bossId, title }: { bossId: string; title: strin
   // картинки у босса может ещё не быть: тогда режем силуэт, как на карте плана
   const [noArt, setNoArt] = useState(false)
 
+  // Звук: свист меча со взмаха (удар в файле на 0,28 с — как разрез), мазки креста и фанфара — от момента разреза.
+  const [sound, setSound] = useState(soundOn)
+  const stops = useRef<(() => void)[]>([])
+  const cutDone = useRef(false) // разрез этого проигрывания уже озвучен
+  const fanfareDone = useRef(false) // фанфара — только при самой победе, не при повторе разреза
+  const stopSounds = () => { stops.current.forEach((stop) => stop()); stops.current = [] }
+  useEffect(() => {
+    loadSfx('slash'); loadSfx('cross'); loadSfx('victory')
+    // без анимации разреза остаётся одна фанфара
+    const stop = prefersReducedMotion() ? playSfx('victory', 0.1) : null
+    return () => { stop?.(); stopSounds() }
+  }, [])
+  const onSwing = () => { cutDone.current = false; stops.current.push(playSfx('slash')) }
+  const onSlash = () => {
+    setSlashed(true)
+    if (cutDone.current) return
+    cutDone.current = true
+    stops.current.push(playSfx('cross', 0.55))
+    if (!fanfareDone.current) { fanfareDone.current = true; stops.current.push(playSfx('victory', 1.15)) }
+  }
+  const toggleSound = () => {
+    const on = !sound
+    setSound(on); setSoundOn(on)
+    if (!on) stopSounds()
+  }
+
   const replay = () => {
+    stopSounds()
     setSlashed(prefersReducedMotion())
     setPlayKey((k) => k + 1)
   }
 
   return (
-    <div className="flex w-full flex-col items-center overflow-x-clip py-1">
+    <div className="relative flex w-full flex-col items-center overflow-x-clip py-1">
+      <SoundButton on={sound} onClick={toggleSound} className="absolute right-0 top-1" />
       <button
         type="button"
         onClick={replay}
@@ -308,7 +341,7 @@ export function BossDefeatAnim({ bossId, title }: { bossId: string; title: strin
         </div>
 
         {/* 3D-меч (public/models/sword.glb) */}
-        <SwordSlash3D playKey={playKey} onSlash={() => setSlashed(true)} />
+        <SwordSlash3D playKey={playKey} onSwing={onSwing} onSlash={onSlash} />
 
         {/* Суровый кроваво-золотой росчерк разреза */}
         <SlashCutVFX key={`cut-${playKey}`} active={slashed} />

@@ -30,7 +30,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2,mp3}'],
         // Фоны стадий кэшируем по мере открытия, чтобы они работали офлайн
         runtimeCaching: [
           { urlPattern: /\/art\/.*\.webp$/, handler: 'CacheFirst', options: { cacheName: 'art', expiration: { maxEntries: 80 } } },
