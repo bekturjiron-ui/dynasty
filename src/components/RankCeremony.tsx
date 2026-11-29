@@ -70,16 +70,20 @@ export function RankCeremony() {
     return () => { clearTimeout(t); v.pause() }
   }, [e, vid])
 
-  // ролик центрирован по экрану, а эмблема выше центра: сдвигаем ролик на её середину
+  // эффект ролика нарисован в центре кадра: ставим центр кадра на середину эмблемы.
+  // Кадр не растягиваем под экран, иначе кольца и крылья раздуваются и уезжают от эмблемы.
   const emblemRef = useRef<HTMLDivElement>(null)
-  const [videoDy, setVideoDy] = useState(0)
+  const [videoY, setVideoY] = useState<number | null>(null)
   useLayoutEffect(() => {
     const el = emblemRef.current
     if (!el || !withVideo) return
-    const measure = () => { const r = el.getBoundingClientRect(); setVideoDy(Math.round(r.top + r.height / 2 - window.innerHeight / 2)) }
+    // offsetTop, а не getBoundingClientRect: появление эмблемы (scale) не должно влиять на замер
+    const measure = () => setVideoY(el.offsetTop + el.offsetHeight / 2)
     measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    const ro = new ResizeObserver(measure)
+    ro.observe(el.parentElement!)
+    for (const child of el.parentElement!.children) ro.observe(child)
+    return () => ro.disconnect()
   }, [withVideo, e])
 
   const toggleSound = () => {
@@ -107,7 +111,7 @@ export function RankCeremony() {
       <StageImg n={e.rank} className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0" style={{ background: 'radial-gradient(90% 60% at 50% 42%, rgba(17,17,20,0.35) 0%, rgba(17,17,20,0.82) 100%)' }} />
 
-      {/* видео-эффект: свет на чёрном фоне, режим screen убирает чёрное; центр ролика — на эмблеме */}
+      {/* видео-эффект: свет на чёрном фоне, режим screen убирает чёрное; кадр 9:16, центр — на эмблеме */}
       {withVideo && (
         <video
           ref={videoRef}
@@ -116,8 +120,8 @@ export function RankCeremony() {
           muted
           preload="auto"
           onError={() => setVidFailed(true)}
-          className="cer-video pointer-events-none absolute inset-x-0 bottom-0 w-full object-cover md:object-contain"
-          style={{ mixBlendMode: 'screen', top: videoDy * 2, height: `calc(100% - ${videoDy * 2}px)` }}
+          className="cer-video pointer-events-none absolute left-1/2 object-cover"
+          style={{ mixBlendMode: 'screen', top: videoY ?? '40%' }}
           aria-hidden
         />
       )}
@@ -128,7 +132,9 @@ export function RankCeremony() {
         </div>
         <div className="cer-text mt-5 text-[12px] font-semibold uppercase tracking-[0.3em] text-gold-soft drop-shadow-[0_1px_6px_rgba(0,0,0,1)]" style={{ animationDelay: '1.4s' }}>{theme.label}</div>
         <h2 className={`cer-text mt-3 font-serif leading-[1.05] ${big ? 'text-[46px]' : 'text-[40px]'}`} style={{ animationDelay: '1.6s' }}><span className="gold-text">{e.title}</span></h2>
-        <p className="cer-text mt-4 text-[16px] leading-relaxed text-parch/90" style={{ animationDelay: '2.2s' }}>Титул получен за реальный результат. Его не отнять.</p>
+        <p className="cer-text mt-4 text-[16px] leading-relaxed text-parch/90" style={{ animationDelay: '2.2s' }}>
+          {e.rank === 1 ? 'Твой путь начинается. Следующие титулы дают только за результат.' : 'Титул получен за реальный результат. Его не отнять.'}
+        </p>
         {unlocked.length > 0 && (
           <div className="cer-text mt-4 flex flex-wrap justify-center gap-2" style={{ animationDelay: '2.4s' }}>
             <span className="w-full text-[11px] uppercase tracking-[0.2em] text-muted">Теперь доступно</span>

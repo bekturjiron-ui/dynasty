@@ -14,6 +14,12 @@ function writeSeen(version: string) {
   try { localStorage.setItem(SEEN_KEY, version) } catch { /* приватный режим */ }
 }
 
+/** Новому игроку «Что нового» не нужно: окно не должно перекрыть церемонию первого титула. */
+export function markReleaseSeen() {
+  const latest = content.changelog[0]
+  if (latest) writeSeen(latest.version)
+}
+
 function fmtDate(iso: string): string {
   const [y, m, d] = iso.split('-')
   return y && m && d ? `${d}.${m}.${y}` : iso

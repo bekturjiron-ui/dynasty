@@ -3,10 +3,11 @@ import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { foundHouse } from './game/engine'
 import { useGame, type Game } from './game/useGame'
 import { Button, Icon, Label, Seal } from './components/ui'
+import { content } from './content'
 import { GlossaryProvider } from './components/Glossary'
 import { RankCeremony } from './components/RankCeremony'
 import { ResourceBar } from './components/ResourceBar'
-import { VersionBadge } from './components/ChangelogModal'
+import { markReleaseSeen, VersionBadge } from './components/ChangelogModal'
 import { StageBackdrop } from './components/StageBackdrop'
 import { prefetchRankVideo } from './game/rankupVideo'
 import Today from './screens/Today'
@@ -117,6 +118,9 @@ function Welcome() {
   const [name, setName] = useState('')
   const isIos = /iPhone|iPad/.test(navigator.userAgent)
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone
+  // ролик первого титула заранее: церемония начнётся сразу после «Основать Дом»
+  useEffect(() => { prefetchRankVideo(1) }, [])
+  const found = () => { markReleaseSeen(); void foundHouse(content, name) }
   return (
     <div className="pt-safe mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-6 pb-10">
       <img src="./art/ui/logo.webp" alt="" width={560} height={490} className="mx-auto h-auto w-[78%] max-w-[300px] drop-shadow-[0_12px_30px_rgba(0,0,0,0.6)]" />
@@ -127,7 +131,7 @@ function Welcome() {
       <div className="mt-8 space-y-3">
         <Label>Как назовём твой Дом?</Label>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Например, Дом Сериковых" className="min-h-12 w-full rounded-xl border border-line bg-panel px-4 outline-none focus:border-gold" />
-        <Button full onClick={() => foundHouse(name)}>Основать Дом</Button>
+        <Button full onClick={found}>Основать Дом</Button>
       </div>
       {isIos && !standalone && (
         <p className="mt-6 text-center text-[13px] leading-relaxed text-muted">Чтобы играть как в приложении: «Поделиться» → «На экран „Домой“».</p>

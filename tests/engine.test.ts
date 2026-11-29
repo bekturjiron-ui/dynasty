@@ -32,7 +32,7 @@ beforeEach(async () => {
   vi.setSystemTime(new Date('2026-11-29T10:00:00+05:00'))
   await db.transaction('rw', db.tables, async () => { for (const t of db.tables) await t.clear() })
   localStorage.clear()
-  await foundHouse('Тест')
+  await foundHouse(content, 'Тест')
 })
 afterEach(() => { vi.useRealTimers() })
 

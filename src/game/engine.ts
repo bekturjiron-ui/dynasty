@@ -426,7 +426,7 @@ export async function buyBuilding(content: Content, id: string): Promise<BuyResu
   })
 }
 
-export async function foundHouse(houseName: string) {
+export async function foundHouse(content: Content, houseName: string) {
   await db.player.put({
     id: 'me',
     houseName: houseName.trim() || 'Мой Дом',
@@ -438,6 +438,9 @@ export async function foundHouse(houseName: string) {
     startedAt: dayKey(),
     planOffsetWeeks: 0,
   })
+  // первый титул игрок получает сразу: показываем его церемонию
+  const first = content.ranks.find((r) => r.n === 1)
+  if (first) emitRankUp({ rank: 1, title: first.title })
 }
 
 // Публичные версии наград — атомарные
