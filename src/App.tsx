@@ -115,8 +115,8 @@ function Welcome() {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone
   return (
     <div className="pt-safe mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-6 pb-10">
-      <img src="./icons/icon-192.png" alt="" className="mx-auto h-24 w-24 rounded-3xl" />
-      <h1 className="gold-text mt-6 text-center font-serif text-[40px] leading-none">Династия</h1>
+      <img src="./art/ui/logo.webp" alt="" width={560} height={490} className="mx-auto h-auto w-[78%] max-w-[300px] drop-shadow-[0_12px_30px_rgba(0,0,0,0.6)]" />
+      <h1 className="gold-text mt-4 text-center font-serif text-[40px] leading-none">Династия</h1>
       <p className="mt-4 text-center text-[16px] leading-relaxed text-parch/90">
         12 недель: от Посыльного до Главы Дома. Учимся запускать рекламу в Instagram и Telegram. Титулы здесь не покупаются: только верным расчётом, рабочим креативом и реальным запуском.
       </p>

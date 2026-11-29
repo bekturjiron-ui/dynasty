@@ -7,6 +7,7 @@ import type { Game } from '../game/useGame'
 import { fmtNum } from '../lib/format'
 import { Button, Card, Icon, Label, Title } from '../components/ui'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { RankBadge } from '../components/RankBadge'
 
 const TIME_LABELS: Record<string, string> = { auto: 'Авто', day: 'День', dusk: 'Закат', night: 'Ночь' }
 const chip = 'min-h-11 rounded-xl border border-line bg-white/[0.04] px-3 text-[14px] font-semibold active:bg-white/10'
@@ -85,7 +86,7 @@ export default function Admin({ game }: { game: Game }) {
         <div className="grid grid-cols-1 gap-2">
           {content.ranks.map((r) => (
             <button key={r.n} onClick={() => setRank(r.n, true)} className={`${chip} flex items-center justify-between text-left ${p.rank === r.n ? 'border-gold/70 text-gold-soft' : ''}`}>
-              <span>{r.n}. {r.title}</span>
+              <span className="flex items-center gap-3"><RankBadge n={r.n} size={40} className="-my-1.5" />{r.n}. {r.title}</span>
               {p.rank === r.n && <span className="text-[12px] text-muted">сейчас</span>}
             </button>
           ))}

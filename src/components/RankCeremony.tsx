@@ -1,10 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { content } from '../content'
 import { clearRankUp, onRankUp, peekRankUp, type RankUp } from '../game/events'
 import { Button } from './ui'
+import { RankBadge } from './RankBadge'
 
-// three.js нужен только для замка на высшем титуле
-const ModelViewer = lazy(() => import('./ModelViewer'))
 
 const BASE = import.meta.env.BASE_URL
 const stageSrc = (n: number, v: 'p' | 'l') => `${BASE}art/stage-${Math.max(1, Math.min(7, n))}-${v}.webp`
@@ -111,97 +110,6 @@ function Fireworks({ rate }: { rate: number }) {
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />
 }
 
-const CrownSvg = ({ w = 116 }: { w?: number }) => (
-  <svg width={w} height={w * 0.76} viewBox="0 0 120 90" aria-hidden><path d="M10 70 22 20l24 30 14-40 14 40 24-30 12 50z" fill="currentColor" /><rect x="10" y="74" width="100" height="10" fill="currentColor" /></svg>
-)
-
-/** Восковая печать: симметричный край с мягкими волнами вокруг центра (60, 60) */
-const WAX_PATH = (() => {
-  const pts: string[] = []
-  for (let i = 0; i <= 96; i++) {
-    const a = (i / 96) * Math.PI * 2
-    const r = 52 + 2.6 * Math.sin(a * 8)
-    pts.push((i ? 'L' : 'M') + (60 + r * Math.cos(a)).toFixed(2) + ' ' + (60 + r * Math.sin(a)).toFixed(2))
-  }
-  return pts.join('') + 'Z'
-})()
-
-/** Эмблемы: у каждого титула свой символ. */
-function EmblemView({ kind }: { kind: Emblem }) {
-  switch (kind) {
-    case 'seal':
-    case 'stamp':
-      return (
-        <div className={`${kind === 'stamp' ? 'cer-stamp' : 'cer-crown'} drop-shadow-[0_6px_18px_rgba(0,0,0,0.6)]`}>
-          <svg width="116" height="116" viewBox="0 0 120 120" aria-hidden>
-            <defs><radialGradient id="wax" cx="40%" cy="35%"><stop offset="0" stopColor="#e0525c" /><stop offset="1" stopColor="#8e1c27" /></radialGradient></defs>
-            <path d={WAX_PATH} fill="url(#wax)" />
-            <circle cx="60" cy="60" r="38" fill="none" stroke="#f3a0a6" strokeOpacity="0.55" strokeWidth="2.5" />
-            <g transform="translate(34 40) scale(0.43)" fill="#ffe9ea"><path d="M10 70 22 20l24 30 14-40 14 40 24-30 12 50z" /><rect x="10" y="74" width="100" height="10" /></g>
-          </svg>
-        </div>
-      )
-    case 'coins':
-      return (
-        <div className="cer-crown drop-shadow-[0_0_22px_rgba(232,205,114,0.7)]">
-          <svg width="120" height="104" viewBox="0 0 120 104" aria-hidden>
-            <defs><linearGradient id="coin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff1b0" /><stop offset="0.5" stopColor="#e0b84e" /><stop offset="1" stopColor="#a67f17" /></linearGradient></defs>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <g key={i} transform={`translate(${i % 2 ? 6 : 0} ${72 - i * 15})`}>
-                <ellipse cx="55" cy="14" rx="44" ry="13" fill="#8a6a12" />
-                <rect x="11" y="0" width="88" height="14" fill="url(#coin)" />
-                <ellipse cx="55" cy="0" rx="44" ry="13" fill="url(#coin)" />
-                <ellipse cx="55" cy="0" rx="32" ry="8.5" fill="none" stroke="#a67f17" strokeWidth="2" />
-              </g>
-            ))}
-          </svg>
-        </div>
-      )
-    case 'key':
-      return (
-        <div className="cer-key text-gold-soft drop-shadow-[0_0_26px_rgba(232,205,114,0.85)]">
-          <svg width="130" height="130" viewBox="0 0 130 130" aria-hidden fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="42" cy="42" r="26" /><circle cx="42" cy="42" r="9" fill="currentColor" stroke="none" />
-            <path d="M61 61 112 112M92 92l14-14M80 104l12-12" />
-          </svg>
-        </div>
-      )
-    case 'scroll':
-      return (
-        <div className="cer-crown drop-shadow-[0_8px_20px_rgba(0,0,0,0.55)]">
-          <svg width="150" height="126" viewBox="0 0 150 126" aria-hidden>
-            <rect x="12" y="10" width="126" height="92" rx="6" fill="#efe2bd" />
-            <rect x="4" y="4" width="142" height="14" rx="7" fill="#c9a227" /><rect x="4" y="94" width="142" height="14" rx="7" fill="#c9a227" />
-            <g stroke="#7b6a43" strokeWidth="3" strokeLinecap="round" fill="none">
-              {[34, 48, 62].map((y, i) => <path key={y} className="cer-draw" style={{ animationDelay: `${1.25 + i * 0.22}s` }} pathLength={1} d={`M30 ${y}H${i === 2 ? 96 : 120}`} />)}
-              <path className="cer-draw" style={{ animationDelay: '2s' }} pathLength={1} stroke="#2a3f86" d="M32 84c8-14 12 10 20-4s8 8 16-2 10 6 18-3" />
-            </g>
-            <g className="cer-pop" style={{ animationDelay: '2.5s' }}>
-              <circle cx="112" cy="84" r="15" fill="#b3262d" /><circle cx="112" cy="84" r="9" fill="none" stroke="#f3a0a6" strokeOpacity="0.6" strokeWidth="2" />
-            </g>
-          </svg>
-        </div>
-      )
-    case 'banners':
-      return (
-        <div className="cer-crown text-gold-soft drop-shadow-[0_0_24px_rgba(232,205,114,0.8)]">
-          <CrownSvg />
-        </div>
-      )
-    case 'castle':
-      return (
-        <div className="relative">
-          <div className="cer-castle">
-            <Suspense fallback={<div className="h-[210px] w-[240px]" />}>
-              <ModelViewer name="castle" className="h-[210px] w-[240px]" />
-            </Suspense>
-          </div>
-          <div className="cer-crown-late absolute -top-6 left-1/2 -ml-[41px] text-gold-soft drop-shadow-[0_0_26px_rgba(255,226,140,0.95)]"><CrownSvg w={82} /></div>
-        </div>
-      )
-  }
-}
-
 /** Знамя для высших титулов: свисает сверху и покачивается. */
 const Banner = ({ side }: { side: 'l' | 'r' }) => (
   <div className={`cer-banner pointer-events-none absolute top-0 ${side === 'l' ? 'left-5' : 'right-5'}`} style={{ animationDelay: side === 'l' ? '1.2s' : '1.4s' }}>
@@ -268,7 +176,7 @@ export function RankCeremony() {
         <div className="relative flex items-center justify-center">
           <div className="cer-rays pointer-events-none absolute -z-10" style={{ left: '50%', top: '50%', ['--rays' as string]: theme.rays }} />
           {Array.from({ length: theme.rings }, (_, i) => <div key={i} className="cer-ring pointer-events-none absolute -z-10" style={{ left: '50%', top: '50%', animationDelay: `${0.4 + i * 0.28}s` }} />)}
-          <EmblemView kind={theme.emblem} />
+          <RankBadge n={e.rank} size={big ? 188 : 164} className={`${theme.emblem === 'stamp' ? 'cer-stamp' : 'cer-crown'} drop-shadow-[0_10px_26px_rgba(0,0,0,0.65)]`} />
         </div>
         <div className="cer-label mt-5 text-[12px] font-semibold uppercase tracking-[0.3em] text-gold-soft">{theme.label}</div>
         <h2 className={`mt-3 font-serif leading-[1.05] ${big ? 'text-[46px]' : 'text-[40px]'}`} aria-label={e.title}>
