@@ -179,6 +179,8 @@ export const BuildingSchema = z.object({
   cost: z.number().min(0),
   /** Минимальный титул: статус не покупается одним Капиталом */
   minRank: z.number().int().min(1),
+  /** Капитал за чистый смотр постройки */
+  income: z.number().int().min(0).max(1000).default(50),
   /** Позиция на карте (viewBox 360×300) */
   x: z.number(),
   y: z.number(),

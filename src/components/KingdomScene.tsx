@@ -12,6 +12,8 @@ export type SceneSlot = {
   size: number
   state: SlotState
   label: string
+  /** Постройка ждёт смотра: ярлык золотой */
+  due?: boolean
 }
 
 type Api = { setSlots: (slots: SceneSlot[]) => void; zoomBy: (factor: number) => void; resetView: () => void }
@@ -655,8 +657,8 @@ export default function KingdomScene({ slots, onSelect, onFail, className = '' }
           const st = s.def.state
           s.label.textContent = s.def.label
           s.label.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;transform:translate(-9999px,-9999px);padding:2px 9px;border-radius:9999px;font:600 11px/1.5 Inter Variable,system-ui,sans-serif;` +
-            (st === 'owned' ? 'background:rgba(17,17,20,.55);color:#f1ebdd;border:1px solid rgba(255,255,255,.14);font-size:10px;padding:1px 7px;'
-              : st === 'ready' ? 'background:rgba(216,170,66,.92);color:#111114;border:1px solid #fff1b0;box-shadow:0 0 14px rgba(232,205,114,.8);'
+            (st === 'owned' && !s.def.due ? 'background:rgba(17,17,20,.55);color:#f1ebdd;border:1px solid rgba(255,255,255,.14);font-size:10px;padding:1px 7px;'
+              : st === 'ready' || s.def.due ? 'background:rgba(216,170,66,.92);color:#111114;border:1px solid #fff1b0;box-shadow:0 0 14px rgba(232,205,114,.8);'
                 : 'background:rgba(17,17,20,.6);color:#b3ad9e;border:1px solid rgba(255,255,255,.1);')
         }
 

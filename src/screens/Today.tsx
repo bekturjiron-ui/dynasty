@@ -7,6 +7,9 @@ import { examProgress } from '../game/exam'
 import { MissionCard } from '../components/MissionCard'
 import { HomeworkReminder } from '../components/HomeworkReminder'
 import { MorningReview } from '../components/MorningReview'
+import { dueBuildings } from '../game/inspection'
+import { dayKey } from '../lib/dates'
+import { fmtNum } from '../lib/format'
 import { Bar, Button, Card, Icon, Label } from '../components/ui'
 import { RankBadge } from '../components/RankBadge'
 
@@ -18,6 +21,7 @@ export default function Today({ game }: { game: Game }) {
 
   const lesson = focus.nextLessonId ? content.lessons[focus.nextLessonId] : undefined
   const boss = focus.week.bossId ? content.bosses[focus.week.bossId] : undefined
+  const due = dueBuildings(plan, game.buildings, st.progress, game.settings.inspections, dayKey())
   const heir = streak.lastDay && streak.daysAway > 3
   const lastDone = [...st.progress.values()].sort((a, b) => b.at.localeCompare(a.at))[0]
   const review = lastDone ? content.lessons[lastDone.lessonId] : undefined
@@ -84,6 +88,16 @@ export default function Today({ game }: { game: Game }) {
       <HomeworkReminder game={game} />
 
       <MorningReview game={game} />
+
+      {due.length > 0 && (
+        <button type="button" onClick={() => nav('/empire')} className="surface flex min-h-14 w-full items-center gap-3 rounded-2xl border border-gold/40 px-4 py-3 text-left">
+          <span className="text-gold"><Icon name="empire" size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium">Постройки ждут смотра: {due.length}</span>
+            <span className="block text-[13px] text-muted">{due.map((b) => b.title).join(', ')} · до {fmtNum(due.reduce((s, b) => s + b.income, 0))} ₸ в казну</span>
+          </span>
+        </button>
+      )}
 
       {/* Неделя */}
       <div className="pt-2">

@@ -4,6 +4,7 @@ import { content } from '../content'
 import { resolveTable, withVars } from '../content/scope'
 import { completeBoss, weekStatus } from '../game/engine'
 import { isAdmin } from '../game/admin'
+import { saveToVault } from '../game/vault'
 import { jitterVars } from '../game/jitter'
 import { planWeekN } from '../game/plan'
 import { useGame } from '../game/useGame'
@@ -103,7 +104,7 @@ export default function BossScreen() {
           <p className="text-[16px] leading-relaxed text-parch/90"><TermText text={render(boss.story, sc)} /></p>
           {boss.table && <TableView grid={resolveTable(boss.table, sc)} showFormulaBar={false} />}
           <div className="text-[13px] text-muted">Раунд {round + 1} из {boss.rounds.length}</div>
-          <ExerciseView key={`${run}-${round}`} ex={boss.rounds[round]} scope={sc} mode="solo" onOff={off} onSolved={(r) => solved(r.attempts)} doneLabel={round < boss.rounds.length - 1 ? 'Следующий раунд' : 'Добить босса'} />
+          <ExerciseView key={`${run}-${round}`} ex={boss.rounds[round]} scope={sc} mode="solo" onOff={off} onSolved={(r) => { if (r.text) void saveToVault({ kind: 'ad', source: boss.id, ...r.text }); void solved(r.attempts) }} doneLabel={round < boss.rounds.length - 1 ? 'Следующий раунд' : 'Добить босса'} />
         </div>
       )}
 

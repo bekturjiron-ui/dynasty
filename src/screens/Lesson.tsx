@@ -4,6 +4,7 @@ import { content } from '../content'
 import { resolveTable, withVars } from '../content/scope'
 import { completeLesson, lessonLocked } from '../game/engine'
 import { isAdmin } from '../game/admin'
+import { saveToVault } from '../game/vault'
 import { LockedGate } from '../components/LockedGate'
 import { planWeekN } from '../game/plan'
 import { useGame } from '../game/useGame'
@@ -169,14 +170,14 @@ export default function LessonScreen() {
       {phase === 'guided' && (
         <div className="mt-4 space-y-3">
           <div className="text-[13px] text-muted">Вместе: советник проверяет каждый шаг</div>
-          <ExerciseView key="guided" ex={lesson.guided} scope={scope} mode="guided" reveal={reveal} doneLabel="Теперь сам" onSolved={(r) => { setAttempts((a) => a + r.attempts); go('solo') }} />
+          <ExerciseView key="guided" ex={lesson.guided} scope={scope} mode="guided" reveal={reveal} doneLabel="Теперь сам" onSolved={(r) => { if (r.text) void saveToVault({ kind: 'ad', source: lesson.id, ...r.text }); setAttempts((a) => a + r.attempts); go('solo') }} />
         </div>
       )}
 
       {phase === 'solo' && (
         <div className="mt-4 space-y-3">
           <div className="text-[13px] text-muted">{lesson.solo.choice ? 'Сам: выбери решение' : lesson.solo.textCheck ? 'Сам: напиши так, чтобы прошло модерацию' : 'Сам: проверяется только итог'}</div>
-          <ExerciseView key="solo" ex={lesson.solo} scope={scope} mode="solo" reveal={reveal} doneLabel="К докладу" onOff={() => setSoloOffs((n) => n + 1)} onSolved={(r) => finishSolo(r.attempts)} />
+          <ExerciseView key="solo" ex={lesson.solo} scope={scope} mode="solo" reveal={reveal} doneLabel="К докладу" onOff={() => setSoloOffs((n) => n + 1)} onSolved={(r) => { if (r.text) void saveToVault({ kind: 'ad', source: lesson.id, ...r.text }); void finishSolo(r.attempts) }} />
           {soloOffs >= 2 && helpIdx === 0 && <p className="text-center text-[13px] text-muted">Застрял? Кнопка «Не понял» внизу — советник подскажет.</p>}
         </div>
       )}

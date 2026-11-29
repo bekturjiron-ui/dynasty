@@ -12,6 +12,8 @@ import { StageBackdrop } from './components/StageBackdrop'
 import { prefetchRankVideo } from './game/rankupVideo'
 import Today from './screens/Today'
 import Plan from './screens/Plan'
+import { dueBuildings } from './game/inspection'
+import { dayKey } from './lib/dates'
 // Империя тянет Recharts — грузим её отдельным куском, только когда открыли вкладку
 const Empire = lazy(() => import('./screens/Empire'))
 import Arsenal from './screens/Arsenal'
@@ -68,6 +70,13 @@ export default function App() {
 function Shell({ children, game }: { children: ReactNode; game: Game }) {
   const loc = useLocation()
   const p = game.player
+  const inspect = dueBuildings(game.content, game.buildings, game.st.progress, game.settings.inspections, dayKey()).length
+  const tabIcon = (t: (typeof TABS)[number]) => (
+    <span className="tab-icon relative inline-flex">
+      <Icon name={t.icon} size={22} />
+      {t.to === '/empire' && inspect > 0 && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-gold-soft" role="img" aria-label="есть смотр" />}
+    </span>
+  )
   // ролик церемонии следующего титула заранее в кэш: покажется сразу и без сети
   const nextRank = game.rank?.next?.n
   useEffect(() => { if (nextRank) { const t = setTimeout(() => prefetchRankVideo(nextRank), 4000); return () => clearTimeout(t) } }, [nextRank])
@@ -87,7 +96,7 @@ function Shell({ children, game }: { children: ReactNode; game: Game }) {
         <nav className="space-y-1">
           {TABS.map((t) => (
             <NavLink key={t.to} to={t.to} end className={link(true)}>
-              <span className="tab-icon inline-flex"><Icon name={t.icon} size={22} /></span>
+              {tabIcon(t)}
               {t.label}
             </NavLink>
           ))}
@@ -104,7 +113,7 @@ function Shell({ children, game }: { children: ReactNode; game: Game }) {
         <div className="mx-auto flex max-w-xl">
           {TABS.map((t) => (
             <NavLink key={t.to} to={t.to} end className={link(false)}>
-              <span className="tab-icon inline-flex"><Icon name={t.icon} size={22} /></span>
+              {tabIcon(t)}
               {t.label}
             </NavLink>
           ))}

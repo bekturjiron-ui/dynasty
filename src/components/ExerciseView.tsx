@@ -17,7 +17,7 @@ type Props = {
   scope: Scope
   mode: 'guided' | 'solo'
   /** Задача решена (все шаги/ячейки сошлись) */
-  onSolved: (r: { attempts: number }) => void
+  onSolved: (r: { attempts: number; text?: { text: string; platform?: 'telegram' | 'instagram' } }) => void
   /** Ответ не сошёлся (для босса — минус жизнь) */
   onOff?: () => void
   /** Текст кнопки после решения */
@@ -72,6 +72,12 @@ function ChoiceExercise({ ex, scope: scope0, onSolved, onOff, doneLabel = 'Да�
 
 // ---------------- Текст объявления ----------------
 
+/** Площадка заготовки для Склада — по условию задания; если не названа ровно одна, не гадаем. */
+function platformOf(prompt: string) {
+  const tg = /telegram|телеграм/i.test(prompt), ig = /instagram|инстаграм/i.test(prompt)
+  return tg === ig ? undefined : tg ? 'telegram' as const : 'instagram' as const
+}
+
 function TextExercise({ ex, scope: scope0, onSolved, onOff, doneLabel = 'Дальше', reveal }: Props) {
   const c = ex.textCheck!
   const scope = useMemo(() => exerciseScope(scope0, ex), [scope0, ex])
@@ -96,7 +102,7 @@ function TextExercise({ ex, scope: scope0, onSolved, onOff, doneLabel = 'Дал�
       {reveal && !solved && <p className="text-[14px] text-gold-soft">Советник: например, «{render(c.sample, scope)}»</p>}
       {issues && issues.length > 0 && <Advisor tone="loss">{issues.map((x) => x.text).join(' ')}</Advisor>}
       {solved && <Advisor tone="gain">Объявление проходит проверку: {len} знаков, правила площадки соблюдены.</Advisor>}
-      {solved ? <Actions><Button full onClick={() => onSolved({ attempts })}>{doneLabel}</Button></Actions> : <Button full onClick={check} disabled={!len}>Проверить объявление</Button>}
+      {solved ? <Actions><Button full onClick={() => onSolved({ attempts, text: { text: val.trim(), platform: platformOf(render(ex.prompt, scope)) } })}>{doneLabel}</Button></Actions> : <Button full onClick={check} disabled={!len}>Проверить объявление</Button>}
     </div>
   )
 }

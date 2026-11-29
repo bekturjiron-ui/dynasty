@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from '../defaults'
 import { allTables, db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
 import { SANDBOX_XP_LIMIT } from './sandbox'
 import { addReviewResult, clearLegacyReview, reviewState } from './review'
+import { inspectionIncome, isDue, nextInspection } from './inspection'
 import { buildExam, canStartExam, runFinished, runPct, validRun } from './exam'
 import { addDays, dayKey, daysBetween, weekStart } from '../lib/dates'
 import type { Content, Mission, Week } from '../content/schema'
@@ -407,6 +408,25 @@ async function completeReviewRaw(content: Content, lessonId: string, misses: num
   return REVIEW_REWARD
 }
 
+export const INSPECTION_XP = 10
+
+/** Смотр постройки: Капитал, XP и день серии — раз за интервал и только у построенной, ждущей смотра. */
+async function inspectBuildingRaw(content: Content, id: string, misses: number) {
+  const none = { capital: 0, xp: 0 }
+  const [override, owned, progress] = await Promise.all([db.plan.get('main'), db.buildings.toArray(), db.progress.toArray()])
+  const eff = effectiveContent(content, override)
+  const b = eff.empire.buildings.find((x) => x.id === id)
+  if (!b) return none
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const today = dayKey()
+  const prev = settings.inspections?.[id]
+  if (!isDue(b, eff, new Set(owned.map((x) => x.id)), new Map(progress.map((p) => [p.lessonId, p])), prev, today)) return none
+  await db.settings.put({ ...settings, inspections: { ...settings.inspections, [id]: nextInspection(prev, today, misses) } })
+  const gain = { capital: inspectionIncome(b, misses), xp: INSPECTION_XP }
+  await award(content, gain)
+  return gain
+}
+
 export type BuyResult = { ok: true } | { ok: false; reason: 'owned' | 'rank' | 'capital' | 'missing' }
 
 /** Покупка постройки: нужен и титул, и Капитал. Списание и запись — одной транзакцией.
@@ -457,5 +477,6 @@ export const completeReview = async (...a: Parameters<typeof completeReviewRaw>)
   clearLegacyReview()
   return gain
 }
+export const inspectBuilding = (...a: Parameters<typeof inspectBuildingRaw>) => atomic(() => inspectBuildingRaw(...a))
 export const completeSandbox = (...a: Parameters<typeof completeSandboxRaw>) => atomic(() => completeSandboxRaw(...a))
 export const saveWeeklyReport = (...a: Parameters<typeof saveWeeklyReportRaw>) => atomic(() => saveWeeklyReportRaw(...a))

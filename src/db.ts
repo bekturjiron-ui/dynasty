@@ -48,7 +48,13 @@ export type ExamState = { attempts: number; lastDay?: string; run?: { ids: strin
 export type ReviewStats = Record<string, { miss: number; ok: number }>
 export type ReviewDay = { day: string; lessonId: string; misses: number }
 export type ReviewState = { stats: ReviewStats; today?: ReviewDay }
-export type Settings = { id: 'main'; review?: ReviewState; exam?: ExamState; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string>; mentorReviews?: Record<number, MentorReview>; sandbox?: Record<string, SandboxResult> }
+/** Смотр постройки Империи: день последнего смотра и ступень интервала (src/game/inspection.ts). */
+export type Inspection = { last: string; step: number }
+/** Заготовка на Складе: текст из задания урока (source — id урока или босса) или своя запись. */
+export type VaultKind = 'ad' | 'hook' | 'idea' | 'audience'
+export type VaultPlatform = 'instagram' | 'telegram'
+export type VaultItem = { id: string; kind: VaultKind; platform?: VaultPlatform; text: string; source?: string; at: string }
+export type Settings = { id: 'main'; inspections?: Record<string, Inspection>; vault?: VaultItem[]; review?: ReviewState; exam?: ExamState; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string>; mentorReviews?: Record<number, MentorReview>; sandbox?: Record<string, SandboxResult> }
 
 /** Цифры рекламной кампании за неделю плана. */
 export type WeeklyReport = {
