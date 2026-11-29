@@ -42,7 +42,9 @@ export type ProjectBrief = { name: string; niche: string; avgCheck: number; marg
 export type MentorReview = { verdict: 'ok' | 'rework'; text: string; at: string }
 /** Пройденный сценарий песочницы: когда впервые и лучшая цена клиента. */
 export type SandboxResult = { at: string; cac?: number }
-export type Settings = { id: 'main'; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string>; mentorReviews?: Record<number, MentorReview>; sandbox?: Record<string, SandboxResult> }
+/** Итоговый экзамен. run — текущая или последняя попытка (ответы по порядку), закончена, когда ответов столько же, сколько вопросов. */
+export type ExamState = { attempts: number; lastDay?: string; run?: { ids: string[]; answers: boolean[] }; bestPct?: number; passedAt?: string; certName?: string }
+export type Settings = { id: 'main'; exam?: ExamState; mentorPin: string; project: ProjectBrief; caseNotes?: Record<number, string>; mentorReviews?: Record<number, MentorReview>; sandbox?: Record<string, SandboxResult> }
 
 /** Цифры рекламной кампании за неделю плана. */
 export type WeeklyReport = {

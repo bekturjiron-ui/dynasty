@@ -2,6 +2,7 @@
 import { DEFAULT_SETTINGS } from '../defaults'
 import { db, type BossResult, type ContractResult, type MissionResult, type NegotiationResult, type Player, type Progress, type Settings, type WeeklyReport } from '../db'
 import { SANDBOX_XP_LIMIT } from './sandbox'
+import { buildExam, canStartExam, runFinished, runPct, validRun } from './exam'
 import { addDays, dayKey, daysBetween, weekStart } from '../lib/dates'
 import type { Content, Mission, Week } from '../content/schema'
 import { emitRankUp } from './events'
@@ -67,7 +68,7 @@ export type WeekStatus = {
 }
 
 /** Неделя «пройдена»: все уроки и босс (или переговоры). Контракт и миссии — задания в реальной жизни, они дорогу дальше не закрывают. */
-function weekPassed(week: Week, content: Content, st: State): boolean {
+export function weekPassed(week: Week, content: Content, st: State): boolean {
   const ids = week.lessonIds.filter((id) => content.lessons[id])
   const bossReady = !!(week.bossId && content.bosses[week.bossId])
   const negReady = !!(week.negotiationId && content.negotiations[week.negotiationId])
@@ -353,6 +354,46 @@ async function completeSandboxRaw(content: Content, id: string, cac?: number) {
   return gain
 }
 
+/** Новая попытка экзамена. Незаконченная попытка продолжается; новую можно начать раз в день (admin — без ограничения).
+ *  Попытка записывается сразу: выйти и набрать другие вопросы в тот же день нельзя. */
+async function startExamRaw(content: Content, seed: number, admin = false) {
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const exam = settings.exam ?? { attempts: 0 }
+  const today = dayKey()
+  const run = validRun(content.exam, exam.run)
+  if (run && !runFinished(run)) return true
+  if (!canStartExam(exam, today) && !admin) return false
+  await db.settings.put({ ...settings, exam: { ...exam, attempts: exam.attempts + 1, lastDay: today, run: { ids: buildExam(content.exam, seed), answers: [] } } })
+  return true
+}
+
+/** Ответ на вопрос номер index. Повторный вызов с тем же номером (двойной тап) ничего не меняет.
+ *  Последний ответ подводит итог: награда — только за первую сдачу. */
+async function answerExamRaw(content: Content, index: number, ok: boolean) {
+  const none = { capital: 0, xp: 0 }
+  const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+  const exam = settings.exam
+  const run = validRun(content.exam, exam?.run)
+  if (!exam || !run || run.answers.length !== index || runFinished(run)) return none
+  const next = { ids: run.ids, answers: [...run.answers, ok] }
+  const done = runFinished(next)
+  const pct = done ? runPct(next) : 0
+  const passed = done && pct >= content.exam.passPct
+  const first = passed && !exam.passedAt
+  await db.settings.put({ ...settings, exam: { ...exam, run: next, bestPct: done ? Math.max(exam.bestPct ?? 0, pct) : exam.bestPct, passedAt: first ? new Date().toISOString() : exam.passedAt } })
+  const gain = first ? content.exam.reward : none
+  if (passed) await award(content, gain)
+  return gain
+}
+
+/** Имя на сертификате. */
+export async function setCertName(name: string) {
+  await db.transaction('rw', db.settings, async () => {
+    const settings: Settings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
+    if (settings.exam) await db.settings.put({ ...settings, exam: { ...settings.exam, certName: name.slice(0, 60) } })
+  })
+}
+
 export type BuyResult = { ok: true } | { ok: false; reason: 'owned' | 'rank' | 'capital' | 'missing' }
 
 /** Покупка постройки: нужен и титул, и Капитал. Списание и запись — одной транзакцией.
@@ -392,5 +433,7 @@ export const completeBoss = (...a: Parameters<typeof completeBossRaw>) => atomic
 export const completeContract = (...a: Parameters<typeof completeContractRaw>) => atomic(() => completeContractRaw(...a))
 export const completeNegotiation = (...a: Parameters<typeof completeNegotiationRaw>) => atomic(() => completeNegotiationRaw(...a))
 export const completeMission = (...a: Parameters<typeof completeMissionRaw>) => atomic(() => completeMissionRaw(...a))
+export const startExam = (...a: Parameters<typeof startExamRaw>) => atomic(() => startExamRaw(...a))
+export const answerExam = (...a: Parameters<typeof answerExamRaw>) => atomic(() => answerExamRaw(...a))
 export const completeSandbox = (...a: Parameters<typeof completeSandboxRaw>) => atomic(() => completeSandboxRaw(...a))
 export const saveWeeklyReport = (...a: Parameters<typeof saveWeeklyReportRaw>) => atomic(() => saveWeeklyReportRaw(...a))

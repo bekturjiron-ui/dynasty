@@ -4,6 +4,7 @@ import { saveCaseNote } from '../game/homework'
 import { blobToDataUrl, downloadBlob } from '../game/backup'
 import { buildCase, economyRows, renderCaseHtml, resultRows, type CaseStep } from '../game/caseFile'
 import { REVIEW_LABEL } from '../game/homework'
+import { certNumber } from '../game/certificate'
 import type { Game } from '../game/useGame'
 import { dayKey } from '../lib/dates'
 import { fmtNum } from '../lib/format'
@@ -92,7 +93,12 @@ export default function Case({ game }: { game: Game }) {
         const photo = game.st.contracts.get(s.key)?.photo
         if (photo) photos.set(s.key, await blobToDataUrl(photo))
       }
-      const html = renderCaseHtml(model, photos, { training, houseName: game.player?.houseName ?? '' })
+      const e = game.settings.exam
+      // номер сертификата зависит от имени: без имени в кейсе остаются только результат и дата
+      const exam = e?.passedAt
+        ? `Итоговый экзамен игры сдан на ${e.bestPct}% (${new Date(e.passedAt).toLocaleDateString('ru-RU')})${e.certName ? `, сертификат № ${certNumber(e.certName, e.passedAt)}` : ''}.`
+        : undefined
+      const html = renderCaseHtml(model, photos, { training, houseName: game.player?.houseName ?? '', exam })
       downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `dynasty-case-${dayKey()}.html`)
     } finally {
       setBusy(false)

@@ -104,12 +104,12 @@ export function resultRows(c: CaseModel): [string, string][] {
   return rows
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const para = (s: string) => esc(s).replace(/\n/g, '<br>')
 const dayRu = (iso: string) => new Date(iso).toLocaleDateString('ru-RU')
 
 /** Самодостаточная HTML-страница кейса: фото внутри (data URL), светлая тема для печати и PDF. */
-export function renderCaseHtml(c: CaseModel, photos: Map<number, string>, opts: { training: boolean; houseName: string }): string {
+export function renderCaseHtml(c: CaseModel, photos: Map<number, string>, opts: { training: boolean; houseName: string; exam?: string }): string {
   const table = (rows: [string, string][]) => `<table>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>`
   const steps = c.steps
     .map((s) => {
@@ -136,6 +136,7 @@ footer{margin-top:40px;font-size:13px;color:#8a8a93}
 </style></head><body>
 <h1>${esc(c.project.name)}${opts.training ? '<span class="tag">учебный проект</span>' : ''}</h1>
 <p class="muted">${esc(c.project.niche)}${c.project.niche ? ' · ' : ''}${esc(opts.houseName)} · шагов сдано ${c.doneCount} из ${c.steps.length}</p>
+${opts.exam ? `<p>${esc(opts.exam)}</p>` : ''}
 <h2>Экономика проекта</h2>${table(economyRows(c))}
 ${c.results ? `<h2>Результаты кампании</h2>${table(resultRows(c))}<p class="muted small">Сумма по ${c.results.reports} недельным отчётам. Охват между неделями не суммируется.</p>` : ''}
 <h2>Шаги проекта</h2>${steps}

@@ -5,6 +5,7 @@ import { savePlan, weekStatus } from '../game/engine'
 import type { Game } from '../game/useGame'
 import { PlanEmbers } from '../components/PlanEmbers'
 import { ProjectCard } from '../components/ProjectCard'
+import { ExamCard } from '../components/ExamCard'
 import { Button, Title } from '../components/ui'
 import { PlanEditor } from './plan/PlanEditor'
 import { PlanMap } from './plan/PlanMap'
@@ -47,6 +48,8 @@ export default function Plan({ game }: { game: Game }) {
       <ProjectCard weeks={c.weeks} contracts={game.st.contracts} reviews={game.settings.mentorReviews} onOpen={setOpenKey} />
 
       <PlanMap game={game} statuses={statuses} focusKey={focusKey} onOpen={setOpenKey} />
+
+      <div className="relative z-[1] mx-auto w-full max-w-[440px]"><ExamCard game={game} /></div>
 
       {opened && <WeekSheet game={game} s={opened} onClose={() => setOpenKey(null)} onReorder={reorderLessons} />}
       <PlanEmbers paused={!!opened || pinAsk} />

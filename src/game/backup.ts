@@ -48,6 +48,16 @@ const KEYS: Record<(typeof TABLES)[number], string> = { player: 'id', progress: 
 /** Встроенный файл без параметров типа: так его пишет exportState (у файла с телефона тип бывает пустым — тогда octet-stream). */
 const PHOTO_DATA_URL = /^data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]*$/i
 
+function isExamState(x: unknown) {
+  if (!x || typeof x !== 'object') return false
+  const e = x as Record<string, unknown>
+  const opt = (v: unknown, type: string) => v === undefined || typeof v === type
+  if (typeof e.attempts !== 'number' || !opt(e.lastDay, 'string') || !opt(e.bestPct, 'number') || !opt(e.passedAt, 'string') || !opt(e.certName, 'string')) return false
+  if (e.run === undefined) return true
+  const r = e.run as { ids?: unknown; answers?: unknown } | null
+  return !!r && Array.isArray(r.ids) && Array.isArray(r.answers)
+}
+
 /** Проверка файла ДО очистки базы: версия, что таблицы — массивы объектов с ключом, и что игрок выглядит как игрок. */
 function validateBackup(data: Record<string, unknown>) {
   if (data.version !== BACKUP_VERSION) throw new Error('Этот бэкап сделан для прошлого курса и сюда не подходит')
@@ -62,6 +72,9 @@ function validateBackup(data: Record<string, unknown>) {
     for (const r of (data[t] ?? []) as Record<string, unknown>[]) {
       if (r.photo !== undefined && r.photo !== null && (typeof r.photo !== 'string' || !PHOTO_DATA_URL.test(r.photo))) throw new Error('Файл повреждён: фото в таблице «' + t + '» не картинка')
     }
+  }
+  for (const s of (data.settings ?? []) as Record<string, unknown>[]) {
+    if (s.exam !== undefined && !isExamState(s.exam)) throw new Error('Файл повреждён: результат экзамена не читается')
   }
   const players = (data.player ?? []) as Record<string, unknown>[]
   if (players.length > 1) throw new Error('Файл повреждён: игроков больше одного')

@@ -88,7 +88,7 @@ export async function resetAll() {
  *  имя Дома тоже. Дата начала ставится заново. */
 export async function restartGame() {
   await db.transaction('rw', [db.player, db.progress, db.bosses, db.contracts, db.activity, db.reports, db.negotiations, db.buildings, db.missionResults, db.settings], async () => {
-    await db.settings.toCollection().modify((s) => { delete s.mentorReviews; delete s.sandbox })
+    await db.settings.toCollection().modify((s) => { delete s.mentorReviews; delete s.sandbox; delete s.exam })
     const p = await db.player.get('me')
     await Promise.all([db.progress.clear(), db.bosses.clear(), db.contracts.clear(), db.activity.clear(), db.reports.clear(), db.negotiations.clear(), db.buildings.clear(), db.missionResults.clear()])
     await db.player.put({
