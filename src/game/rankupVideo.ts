@@ -49,7 +49,3 @@ export async function loadRankVideo(n: number, timeoutMs = 1500): Promise<string
   const got = get().then((u) => { if (late && u) URL.revokeObjectURL(u); return u }, () => null)
   return Promise.race([got, timeout])
 }
-
-const SOUND_KEY = 'dynasty-ceremony-sound'
-export const ceremonySoundOn = () => localStorage.getItem(SOUND_KEY) !== 'off'
-export const setCeremonySound = (on: boolean) => localStorage.setItem(SOUND_KEY, on ? 'on' : 'off')

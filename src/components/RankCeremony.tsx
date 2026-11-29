@@ -3,7 +3,9 @@ import { content } from '../content'
 import { clearRankUp, onRankUp, peekRankUp, type RankUp } from '../game/events'
 import { Button } from './ui'
 import { RankBadge } from './RankBadge'
-import { ceremonySoundOn, EMBLEM_AT, loadRankVideo, setCeremonySound, videoSync } from '../game/rankupVideo'
+import { EMBLEM_AT, loadRankVideo, videoSync } from '../game/rankupVideo'
+import { setSoundOn, soundOn } from '../game/sound'
+import { SoundButton } from './SoundButton'
 
 const BASE = import.meta.env.BASE_URL
 const stageSrc = (n: number, v: 'p' | 'l') => `${BASE}art/stage-${Math.max(1, Math.min(7, n))}-${v}.webp`
@@ -39,7 +41,7 @@ export function RankCeremony() {
   // Пока ждём, сцена не монтируется: эмблема появляется вместе со вспышкой ролика.
   const [vid, setVid] = useState<{ url: string | null } | null>(null)
   const [vidFailed, setVidFailed] = useState(false)
-  const [sound, setSound] = useState(ceremonySoundOn)
+  const [sound, setSound] = useState(soundOn)
   const videoRef = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     setVid(null); setVidFailed(false)
@@ -57,7 +59,7 @@ export function RankCeremony() {
     if (!e || !vid?.url || !v) return
     const { skip, delay } = videoSync(e.rank)
     v.currentTime = skip
-    v.muted = !ceremonySoundOn()
+    v.muted = !soundOn()
     const start = () => v.play().catch(() => {
       // iOS не даёт звук без касания: играем без звука, кнопка звука остаётся
       v.muted = true
@@ -82,7 +84,7 @@ export function RankCeremony() {
 
   const toggleSound = () => {
     const on = !sound
-    setSound(on); setCeremonySound(on)
+    setSound(on); setSoundOn(on)
     const v = videoRef.current
     if (v) { v.muted = !on; if (on) v.play().catch(() => {}) }
   }
@@ -134,20 +136,7 @@ export function RankCeremony() {
           </div>
         )}
       </div>
-      {withVideo && (
-        <button
-          onClick={toggleSound}
-          aria-label={sound ? 'Выключить звук' : 'Включить звук'}
-          aria-pressed={sound}
-          style={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
-          className="absolute right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-gold/40 bg-black/40 text-gold-soft backdrop-blur active:scale-95"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M4 10v4h4l5 4V6L8 10z" />
-            {sound ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="m17 9 5 6m0-6-5 6" />}
-          </svg>
-        </button>
-      )}
+      {withVideo && <SoundButton on={sound} onClick={toggleSound} className="absolute right-3" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} />}
       {/* Кнопка в тёмной части внизу экрана, не сдвигает остальное */}
       <div className="absolute inset-x-0 z-10 flex justify-center px-8" style={{ top: '79%' }}>
         <Button className={`w-full max-w-xs transition-opacity duration-500 ${ready ? 'opacity-100' : 'pointer-events-none opacity-0'}`} onClick={() => { clearRankUp(); setE(null) }}>Принять титул</Button>
