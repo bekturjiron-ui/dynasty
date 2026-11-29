@@ -71,7 +71,7 @@ export function PlanEditor({ game, onClose }: { game: Game; onClose: () => void 
 
       <Card className="space-y-2">
         <Label>Темп</Label>
-        <p className="text-[13px] text-muted">Растянуть план — сдвинуть текущую неделю, дедлайны и график «Дома Вернеров».</p>
+        <p className="text-[13px] text-muted">Растянуть план — сдвинуть текущую неделю и дедлайны.</p>
         <div className="flex items-center gap-3">
           <Button variant="ghost" className="min-h-10 w-12 px-0" onClick={() => { setOffset((o) => Math.max(0, o - 1)); setDirty(true) }} disabled={offset === 0}>−</Button>
           <div className="flex-1 text-center"><span className="text-[22px] font-semibold text-gold">{offset}</span> <span className="text-muted">нед.</span></div>

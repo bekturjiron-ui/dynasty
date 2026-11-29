@@ -5,7 +5,7 @@
 > Курс заменён 23.11.2026. Упоминания Kaspi ниже относятся к прошлой версии (git-метка `kaspi-course-v1`), актуальные правила в `CLAUDE.md`.
 
 ## 1. Что это
-Игра-тренажёр комплексного таргетинга (Instagram/Meta и Telegram Ads, Казахстан): 12 недель, 7 титулов (Посыльный → Глава Дома), боссы, переговоры, империя построек, соперник «Дом Вернеров». Работает как PWA на iPhone, без сервера, данные только в IndexedDB на устройстве. Сайт на GitHub Pages (репозиторий `bekturjiron-ui/dynasty`, ветка `main`, деплой GitHub Actions `deploy.yml` после каждого push, ~1 мин).
+Игра-тренажёр комплексного таргетинга (Instagram/Meta и Telegram Ads, Казахстан): 12 недель, 7 титулов (Посыльный → Глава Дома), боссы, переговоры, империя построек. Работает как PWA на iPhone, без сервера, данные только в IndexedDB на устройстве. Сайт на GitHub Pages (репозиторий `bekturjiron-ui/dynasty`, ветка `main`, деплой GitHub Actions `deploy.yml` после каждого push, ~1 мин).
 
 ## 2. Стек и команды
 React 19 + TypeScript + Vite 8, Tailwind 4 (токены в `@theme` внутри `src/index.css`), Dexie (IndexedDB), vite-plugin-pwa, Recharts, **three.js 0.187** (лениво, только «Империя» и церемония 7 титула), zod.
@@ -22,7 +22,7 @@ React 19 + TypeScript + Vite 8, Tailwind 4 (токены в `@theme` внутр�
 ## 3. Карта кода
 - `src/App.tsx`: маршруты, `Shell` (боковое меню от 768px, нижние вкладки на телефоне, `StageBackdrop`, `ResourceBar`).
 - `src/screens/`: `Today`, `Plan` (+`plan/PlanEditor`), `Empire`, `Arsenal` (+`arsenal/SkillCard`, `SkillSheet`), `Council` (+`council/*`), `Lesson`, `Boss`, `Negotiation`, `Admin`.
-- `src/game/`: `engine.ts` (награды одной транзакцией, ранги, `weekStatus`), `plan.ts` (правки наставника поверх базового плана), `rival.ts`, `negotiation.ts`, `importKaspi.ts`, `backup.ts`, `skills.ts` (уровни навыков 0–3), `admin.ts` (админка, рестарт, полный сброс), `events.ts` (шина «новый титул»).
+- `src/game/`: `engine.ts` (награды одной транзакцией, ранги, `weekStatus`), `plan.ts` (правки наставника поверх базового плана), `negotiation.ts`, `importKaspi.ts`, `backup.ts`, `skills.ts` (уровни навыков 0–3), `admin.ts` (админка, рестарт, полный сброс), `events.ts` (шина «новый титул»).
 - `src/components/`: `ui.tsx` (Button, Card с tone, Bar, Label, Icon (набор SVG), `useCountUp`, `Sparks`), `StageBackdrop`, `ResourceBar`, `RankCeremony`, `KingdomScene` (3D-диорама), `ModelViewer`, `ConfirmDialog`, `Sortable`, `ExerciseView`, `TableView`.
 - `src/lib/`: `expr.ts` и `sheet.ts` (свои безопасные парсеры формул, **никакого eval**), `three-loader.ts`, `format.ts`, `dates.ts`.
 - `content/`: `plan.json`, `lessons/w01…w24.json`, `bosses.json`, `negotiations.json`, `empire.json`, `ranks.json`, `skills.json`, `products.json`. Схемы zod в `src/content/schema.ts`.

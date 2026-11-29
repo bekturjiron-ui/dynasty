@@ -13,14 +13,18 @@ import path from 'path'
 
 const IN = path.resolve('Models/ranks')
 const RANK_SIZE = 320
+// яркость над фоном, с которой начинается сама эмблема; у 6 и 7 вокруг свечение, поэтому порог выше,
+// а щели в контуре запечатываются (seal)
+const rankCut = (n) => (n >= 6 ? { edge: 0.42, seal: 5 } : { edge: 0.17, seal: 0 })
 const BG_APP = { r: 14, g: 14, b: 16, alpha: 1 } // #0E0E10
 
 /**
  * Тёмный фон → прозрачность. Фон (всё, что связано с краем кадра и не ярче почти непрозрачного)
  * пересчитывается как «картинка, наложенная на цвет фона»: сияние и мягкие края остаются полупрозрачными.
- * Тёмные места внутри эмблемы (эмаль, тени) отрезаны от края яркой оправой и остаются непрозрачными.
+ * Заливка останавливается уже на EDGE: всё, что внутри этого контура (тёмная бронза, эмаль, тени), остаётся
+ * непрозрачным. С высоким порогом заливка протекала внутрь и фон церемонии просвечивал сквозь эмблему.
  */
-async function cutDark(input, outW, square = true) {
+async function cutDark(input, outW, square = true, edge = 0.82, seal = 0) {
   const { data, info } = await input.removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const W = info.width, H = info.height
   // цвет фона — медиана угловых пикселей
@@ -31,25 +35,45 @@ async function cutDark(input, outW, square = true) {
     for (let ch = 0; ch < 3; ch++) a = Math.max(a, (data[p * 3 + ch] - bg[ch]) / (255 - bg[ch]))
     return a
   }
-  // заливка от краёв по пикселям, которые не почти непрозрачны
+  // заливка от краёв по пикселям, которые тусклее edge
+  const wall = new Uint8Array(W * H)
+  for (let p = 0; p < W * H; p++) if (alphaOf(p) >= edge) wall[p] = 1
+  const near = (p) => {
+    const x = p % W, y = (p - x) / W
+    return [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1].filter((q) => q >= 0)
+  }
+  // seal: утолщаем контур на seal пикселей, чтобы заливка не протекла внутрь через узкие тёмные щели
+  const thick = Uint8Array.from(wall)
+  let front = [...thick.keys()].filter((p) => thick[p])
+  for (let r = 0; r < seal; r++) {
+    const next = []
+    for (const p of front) for (const q of near(p)) if (!thick[q]) { thick[q] = 1; next.push(q) }
+    front = next
+  }
   const outside = new Uint8Array(W * H)
   const stack = []
-  const push = (p) => { if (!outside[p] && alphaOf(p) < 0.82) { outside[p] = 1; stack.push(p) } }
+  const push = (p) => { if (!outside[p] && !thick[p]) { outside[p] = 1; stack.push(p) } }
   for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x) }
   for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1) }
-  while (stack.length) {
-    const p = stack.pop(), x = p % W, y = (p - x) / W
-    if (x > 0) push(p - 1)
-    if (x < W - 1) push(p + 1)
-    if (y > 0) push(p - W)
-    if (y < H - 1) push(p + W)
+  while (stack.length) for (const q of near(stack.pop())) push(q)
+  // и возвращаем наружной части те же seal пикселей, не заходя на сам контур
+  front = [...outside.keys()].filter((p) => outside[p])
+  for (let r = 0; r < seal; r++) {
+    const next = []
+    for (const p of front) for (const q of near(p)) if (!outside[q] && !wall[q]) { outside[q] = 1; next.push(q) }
+    front = next
   }
+  // сглаживание контура: чуть размытая маска внутренности
+  const mask = Buffer.alloc(W * H)
+  for (let p = 0; p < W * H; p++) mask[p] = outside[p] ? 0 : 255
+  const soft = await sharp(mask, { raw: { width: W, height: H, channels: 1 } }).blur(0.8).toColourspace('b-w').raw().toBuffer()
   const out = Buffer.alloc(W * H * 4)
   for (let p = 0; p < W * H; p++) {
     const i = p * 3, o = p * 4
     if (!outside[p]) { out[o] = data[i]; out[o + 1] = data[i + 1]; out[o + 2] = data[i + 2]; out[o + 3] = 255; continue }
     const raw = alphaOf(p)
-    const a = Math.min(1, Math.max(0, (raw - 0.035) / 0.965)) // шум JPEG на фоне → полная прозрачность
+    const light = Math.min(1, Math.max(0, (raw - 0.035) / 0.965)) // шум JPEG на фоне → полная прозрачность
+    const a = Math.max(light, soft[p] / 255)
     if (a <= 0) continue
     for (let ch = 0; ch < 3; ch++) out[o + ch] = Math.min(255, Math.max(0, Math.round(bg[ch] + (data[i + ch] - bg[ch]) / Math.max(a, raw))))
     out[o + 3] = Math.round(a * 255)
@@ -88,7 +112,7 @@ async function ranks() {
     const right = k === 6 ? Math.min(W, runs[6][1] + 40) : Math.round((runs[k][1] + runs[k + 1][0]) / 2)
     const img = sharp(file).extract({ left, top: 0, width: right - left, height: bottom })
     const out = `public/art/ranks/rank-${k + 1}.webp`
-    await (await cutDark(img, RANK_SIZE)).webp({ quality: 88, alphaQuality: 92 }).toFile(out)
+    await (await cutDark(img, RANK_SIZE, true, rankCut(k + 1).edge, rankCut(k + 1).seal)).webp({ quality: 88, alphaQuality: 92 }).toFile(out)
     console.log('→', out)
   }
 }
@@ -114,5 +138,6 @@ async function logo() {
   await icon(64, 0.98, 'public/icons/favicon-64.png')
 }
 
+// `node tools/make-rank-art.mjs ranks` — только эмблемы, логотип и иконки не трогать
 await ranks()
-await logo()
+if (process.argv[2] !== 'ranks') await logo()

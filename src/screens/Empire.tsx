@@ -4,6 +4,10 @@ import type { Building } from '../content/schema'
 import { buyBuilding, weekStatus } from '../game/engine'
 import type { Game } from '../game/useGame'
 import { fmtNum } from '../lib/format'
+import { dueBuildings } from '../game/inspection'
+import { dayKey } from '../lib/dates'
+import { Inspection } from '../components/Inspection'
+import { Vault } from '../components/Vault'
 import { Advisor, Bar, Button, Card, Icon, Label, Sparks } from '../components/ui'
 import type { SceneSlot } from '../components/KingdomScene'
 
@@ -24,11 +28,15 @@ export default function Empire({ game }: { game: Game }) {
   const [burst, setBurst] = useState(0) // растёт при постройке: запускает вспышку и искры
   const [sceneFailed, setSceneFailed] = useState(false) // нет WebGL: остаётся плоская карта
   const { buildings } = content.empire
+  const [vaultOpen, setVaultOpen] = useState(false)
+  const due = dueBuildings(game.content, game.buildings, game.st.progress, game.settings.inspections, dayKey())
+  const dueIds = due.map((b) => b.id).join()
+  const vaultCount = game.settings.vault?.length ?? 0
   const rankTitle = (n: number) => content.ranks.find((r) => r.n === n)?.title ?? `титул ${n}`
 
   // Замок не покупается: достраивается на высшем титуле
   const CASTLE: Building = useMemo(() => ({
-    id: 'castle', title: 'Замок Дома', cost: 0, minRank: 7, x: 180, y: -80, kind: 'bank',
+    id: 'castle', title: 'Замок Дома', cost: 0, minRank: 7, x: 180, y: -80, kind: 'bank', income: 0,
     text: 'Вершина пути. Когда всё выучено и построено, Дом становится замком. Достраивается на высшем титуле.',
     skills: [{ title: 'Весь путь: все недели плана', weeks: game.content.weeks.map((w) => w.key ?? w.n) }],
   }), [game.content.weeks])
@@ -51,11 +59,12 @@ export default function Empire({ game }: { game: Game }) {
   const slots: SceneSlot[] = useMemo(() => [...buildings, CASTLE].map((b) => {
     const st = status(b)
     const w = toWorld(b.x, b.y)
-    const label = st === 'owned' ? b.title : st === 'ready' ? `Построить · ${fmtNum(b.cost)} ₸` : st === 'capital' ? `${b.title} · ${fmtNum(b.cost)} ₸` : `🔒 ${b.title}`
-    return { id: b.id, model: b.id, x: w.x, z: b.id === 'castle' ? -7.8 : w.z, size: SIZES[b.id] ?? 2.5, state: st, label }
+    const waits = due.some((x) => x.id === b.id)
+    const label = waits ? `⚑ ${b.title} · +${fmtNum(b.income)} ₸` : st === 'owned' ? b.title : st === 'ready' ? `Построить · ${fmtNum(b.cost)} ₸` : st === 'capital' ? `${b.title} · ${fmtNum(b.cost)} ₸` : `🔒 ${b.title}`
+    return { id: b.id, model: b.id, x: w.x, z: b.id === 'castle' ? -7.8 : w.z, size: SIZES[b.id] ?? 2.5, state: st, label, due: waits }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [buildings, CASTLE, p.rank, p.capital, game.buildings])
-  const pick = (id: string) => { const b = id === 'castle' ? CASTLE : buildings.find((x) => x.id === id); if (b) { setSel(b); setMsg('') } }
+  }), [buildings, CASTLE, p.rank, p.capital, game.buildings, dueIds])
+  const pick = (id: string) => { const b = id === 'castle' ? CASTLE : buildings.find((x) => x.id === id); if (b) { setSel(b); setMsg(''); setVaultOpen(false) } }
 
   async function buy(b: Building) {
     const r = await buyBuilding(content, b.id)
@@ -88,10 +97,10 @@ export default function Empire({ game }: { game: Game }) {
               {buildings.map((b) => {
                 const s = status(b)
                 return (
-                  <g key={b.id} transform={`translate(${b.x} ${b.y})`} onClick={() => { setSel(b); setMsg('') }} className="cursor-pointer" role="button" aria-label={`${b.title}: ${s === 'owned' ? 'построено' : s === 'ready' ? 'можно построить' : 'закрыто'}`}>
+                  <g key={b.id} transform={`translate(${b.x} ${b.y})`} onClick={() => pick(b.id)} className="cursor-pointer" role="button" aria-label={`${b.title}: ${s === 'owned' ? 'построено' : s === 'ready' ? 'можно построить' : 'закрыто'}`}>
                     {s === 'ready' && <circle r="36" fill="url(#glow)"><animate attributeName="r" values="30;38;30" dur="2.4s" repeatCount="indefinite" /></circle>}
                     <BuildingShape kind={b.kind} status={s} />
-                    <text y="34" textAnchor="middle" fontSize="10.5" fill={s === 'owned' ? '#e3c766' : s === 'ready' ? '#ede7d9' : '#6f6a60'}>{b.title}</text>
+                    <text y="34" textAnchor="middle" fontSize="10.5" fill={s === 'owned' ? '#e3c766' : s === 'ready' ? '#ede7d9' : '#6f6a60'}>{due.includes(b) ? `⚑ ${b.title}` : b.title}</text>
                     {s === 'rank' && <g transform="translate(14 -26)"><circle r="8" fill="#17171a" stroke="#6f6a60" /><path d="M-3 0v-2a3 3 0 0 1 6 0v2M-4 0h8v5h-8z" fill="none" stroke="#9a9486" strokeWidth="1.2" /></g>}
                   </g>
                 )
@@ -103,6 +112,7 @@ export default function Empire({ game }: { game: Game }) {
         <div className="pointer-events-none absolute left-4 top-[calc(4.5rem+env(safe-area-inset-top))] md:left-6 md:top-20">
           <div className="hero-text font-serif text-[26px] leading-none">Империя</div>
           <div className="hero-text mt-1 text-[13px] text-parch/90">построек {owned} из {buildings.length}</div>
+          {due.length > 0 && <button type="button" onClick={() => pick(due[0].id)} className="pointer-events-auto mt-2 min-h-10 rounded-full border border-gold bg-ink/80 px-4 text-[13px] font-semibold text-gold-soft">⚑ Ждут смотра: {due.length}</button>}
         </div>
         <p className="hero-text pointer-events-none absolute inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] px-4 md:bottom-4 text-center text-[12px] text-parch/80">Тяни — повернуть · щипок — приблизить</p>
       </div>
@@ -112,6 +122,13 @@ export default function Empire({ game }: { game: Game }) {
         <div className="fixed inset-0 z-40 flex items-end bg-black/60" onClick={() => setSel(null)}>
           <div className="pb-safe animate-rise max-h-[92dvh] w-full overflow-y-auto surface rounded-t-3xl border-t border-gold/40 px-5 pt-3 md:mx-auto md:max-w-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line" />
+            {vaultOpen ? (
+              <div className="space-y-3">
+                <div className="font-serif text-[22px]">Склад заготовок</div>
+                <Vault game={game} />
+                <Button variant="quiet" full onClick={() => setVaultOpen(false)}>Назад к постройке</Button>
+              </div>
+            ) : (<>
             <div className="relative">
               <Suspense fallback={<div className="h-56" />}><ModelViewer name={sel.id} dim={status(sel) !== 'owned'} className="h-56 md:h-72" /></Suspense>
               {burst > 0 && status(sel) === 'owned' && <div key={burst} className="unlock-flash" aria-hidden />}
@@ -124,6 +141,14 @@ export default function Empire({ game }: { game: Game }) {
               </div>
             </div>
             <p className="mt-3 text-[15px] leading-relaxed">{sel.text}</p>
+            {sel.id === 'sklad' && (
+              <div className="mt-4">
+                {status(sel) === 'owned'
+                  ? <Button variant="ghost" full onClick={() => setVaultOpen(true)}>Открыть склад · {vaultCount}</Button>
+                  : <p className="text-[14px] text-gold-soft">{vaultCount ? `Заготовок ждут склада: ${vaultCount}. ` : ''}Построй Склад, чтобы открыть их.</p>}
+              </div>
+            )}
+            {sel.id !== 'castle' && <div className="mt-4"><Inspection key={sel.id} game={game} building={sel} /></div>}
             <div className="mt-4">
               <Label>Связанные навыки</Label>
               <div className="mt-2 space-y-2">
@@ -152,6 +177,7 @@ export default function Empire({ game }: { game: Game }) {
               })()}
               <Button variant="quiet" full onClick={() => setSel(null)}>Закрыть</Button>
             </div>
+            </>)}
           </div>
         </div>
       )}

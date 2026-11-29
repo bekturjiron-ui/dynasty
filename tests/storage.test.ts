@@ -11,7 +11,7 @@ const asFile = (data: unknown) => new File([JSON.stringify(data)], 'backup.json'
 
 beforeEach(async () => {
   await db.transaction('rw', db.tables, async () => { for (const t of db.tables) await t.clear() })
-  await foundHouse('Тест')
+  await foundHouse(content, 'Тест')
 })
 
 describe('список таблиц', () => {

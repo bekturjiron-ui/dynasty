@@ -2,15 +2,18 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { foundHouse } from './game/engine'
 import { useGame, type Game } from './game/useGame'
-import { Button, Icon, Label, Seal } from './components/ui'
+import { Button, Icon, Label } from './components/ui'
+import { content } from './content'
 import { GlossaryProvider } from './components/Glossary'
 import { RankCeremony } from './components/RankCeremony'
 import { ResourceBar } from './components/ResourceBar'
-import { VersionBadge } from './components/ChangelogModal'
+import { markReleaseSeen, VersionBadge } from './components/ChangelogModal'
 import { StageBackdrop } from './components/StageBackdrop'
 import { prefetchRankVideo } from './game/rankupVideo'
 import Today from './screens/Today'
 import Plan from './screens/Plan'
+import { dueBuildings } from './game/inspection'
+import { dayKey } from './lib/dates'
 // Империя тянет Recharts — грузим её отдельным куском, только когда открыли вкладку
 const Empire = lazy(() => import('./screens/Empire'))
 import Arsenal from './screens/Arsenal'
@@ -67,6 +70,13 @@ export default function App() {
 function Shell({ children, game }: { children: ReactNode; game: Game }) {
   const loc = useLocation()
   const p = game.player
+  const inspect = dueBuildings(game.content, game.buildings, game.st.progress, game.settings.inspections, dayKey()).length
+  const tabIcon = (t: (typeof TABS)[number]) => (
+    <span className="tab-icon relative inline-flex">
+      <Icon name={t.icon} size={22} />
+      {t.to === '/empire' && inspect > 0 && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-gold-soft" role="img" aria-label="есть смотр" />}
+    </span>
+  )
   // ролик церемонии следующего титула заранее в кэш: покажется сразу и без сети
   const nextRank = game.rank?.next?.n
   useEffect(() => { if (nextRank) { const t = setTimeout(() => prefetchRankVideo(nextRank), 4000); return () => clearTimeout(t) } }, [nextRank])
@@ -80,13 +90,13 @@ function Shell({ children, game }: { children: ReactNode; game: Game }) {
       {/* Боковое меню: планшет и ПК */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-white/5 bg-ink/85 p-4 backdrop-blur-md md:flex">
         <div className="mb-6 flex items-center gap-2 pt-2">
-          <span className="text-gold-soft"><Seal size={30} /></span>
+          <img src="./art/ui/logo.webp" alt="" aria-hidden width={48} height={42} className="h-auto w-12 shrink-0" />
           <span className="gold-text font-serif text-[22px] leading-none">Династия</span>
         </div>
         <nav className="space-y-1">
           {TABS.map((t) => (
             <NavLink key={t.to} to={t.to} end className={link(true)}>
-              <span className="tab-icon inline-flex"><Icon name={t.icon} size={22} /></span>
+              {tabIcon(t)}
               {t.label}
             </NavLink>
           ))}
@@ -103,7 +113,7 @@ function Shell({ children, game }: { children: ReactNode; game: Game }) {
         <div className="mx-auto flex max-w-xl">
           {TABS.map((t) => (
             <NavLink key={t.to} to={t.to} end className={link(false)}>
-              <span className="tab-icon inline-flex"><Icon name={t.icon} size={22} /></span>
+              {tabIcon(t)}
               {t.label}
             </NavLink>
           ))}
@@ -117,6 +127,9 @@ function Welcome() {
   const [name, setName] = useState('')
   const isIos = /iPhone|iPad/.test(navigator.userAgent)
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone
+  // ролик первого титула заранее: церемония начнётся сразу после «Основать Дом»
+  useEffect(() => { prefetchRankVideo(1) }, [])
+  const found = () => { markReleaseSeen(); void foundHouse(content, name) }
   return (
     <div className="pt-safe mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-6 pb-10">
       <img src="./art/ui/logo.webp" alt="" width={560} height={490} className="mx-auto h-auto w-[78%] max-w-[300px] drop-shadow-[0_12px_30px_rgba(0,0,0,0.6)]" />
@@ -127,7 +140,7 @@ function Welcome() {
       <div className="mt-8 space-y-3">
         <Label>Как назовём твой Дом?</Label>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Например, Дом Сериковых" className="min-h-12 w-full rounded-xl border border-line bg-panel px-4 outline-none focus:border-gold" />
-        <Button full onClick={() => foundHouse(name)}>Основать Дом</Button>
+        <Button full onClick={found}>Основать Дом</Button>
       </div>
       {isIos && !standalone && (
         <p className="mt-6 text-center text-[13px] leading-relaxed text-muted">Чтобы играть как в приложении: «Поделиться» → «На экран „Домой“».</p>

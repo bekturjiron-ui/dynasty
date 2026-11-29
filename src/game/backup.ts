@@ -1,6 +1,7 @@
 import { allTables, db, TABLE_KEYS, TABLE_NAMES, type ContractResult, type MissionResult, type Settings } from '../db'
 import { DEFAULT_SETTINGS } from '../defaults'
 import { dayKey } from '../lib/dates'
+import { VAULT_KINDS, VAULT_PLATFORMS } from './vault'
 
 /** 2 — курс по таргетингу. Бэкапы старого курса несовместимы: другие уроки, недели и настройки. */
 const BACKUP_VERSION = 2
@@ -41,6 +42,16 @@ function isReviewState(x: unknown) {
   return t === undefined || (!!t && typeof t.day === 'string' && typeof t.lessonId === 'string' && typeof t.misses === 'number')
 }
 
+function isInspections(x: unknown) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return false
+  return Object.values(x as Record<string, { last?: unknown; step?: unknown } | null>).every((i) => !!i && typeof i.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(i.last) && typeof i.step === 'number')
+}
+
+function isVault(x: unknown) {
+  return Array.isArray(x) && x.every((v: Record<string, unknown> | null) => !!v && typeof v.id === 'string' && typeof v.text === 'string' && typeof v.at === 'string'
+    && Object.hasOwn(VAULT_KINDS, String(v.kind)) && (v.platform === undefined || Object.hasOwn(VAULT_PLATFORMS, String(v.platform))))
+}
+
 function isExamState(x: unknown) {
   if (!x || typeof x !== 'object') return false
   const e = x as Record<string, unknown>
@@ -68,6 +79,8 @@ function validateBackup(data: Record<string, unknown>) {
   }
   for (const s of (data.settings ?? []) as Record<string, unknown>[]) {
     if (s.exam !== undefined && !isExamState(s.exam)) throw new Error('Файл повреждён: результат экзамена не читается')
+    if (s.inspections !== undefined && !isInspections(s.inspections)) throw new Error('Файл повреждён: смотры Империи не читаются')
+    if (s.vault !== undefined && !isVault(s.vault)) throw new Error('Файл повреждён: склад заготовок не читается')
     if (s.review !== undefined && !isReviewState(s.review)) throw new Error('Файл повреждён: разбор утра не читается')
   }
   const players = (data.player ?? []) as Record<string, unknown>[]

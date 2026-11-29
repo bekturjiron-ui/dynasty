@@ -19,7 +19,7 @@ try {
   content = parseContent({ lessonFiles, bosses, negotiations, empire, plan, ranks, offers, skills, glossary, changelog, sandbox, exam })
 } catch (e) {
   contentError = e instanceof Error ? e.message : String(e)
-  content = { lessons: {}, bosses: {}, negotiations: {}, empire: { rival: { name: '', motto: '', news: [] }, buildings: [] }, missions: [], weeks: [], ranks: [], offers: [], skills: [], glossary: [], changelog: [], sandbox: [], exam: { passPct: 80, perSkill: 1, reward: { capital: 0, xp: 0 }, questions: [] } }
+  content = { lessons: {}, bosses: {}, negotiations: {}, empire: { buildings: [] }, missions: [], weeks: [], ranks: [], offers: [], skills: [], glossary: [], changelog: [], sandbox: [], exam: { passPct: 80, perSkill: 1, reward: { capital: 0, xp: 0 }, questions: [] } }
 }
 
 export { content, contentError }
