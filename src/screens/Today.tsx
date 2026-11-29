@@ -11,6 +11,7 @@ import { MissionCard } from '../components/MissionCard'
 import { HomeworkReminder } from '../components/HomeworkReminder'
 import { MorningReview } from '../components/MorningReview'
 import { Bar, Button, Card, Icon, Label } from '../components/ui'
+import { RankBadge } from '../components/RankBadge'
 
 export default function Today({ game }: { game: Game }) {
   const nav = useNavigate()
@@ -34,7 +35,10 @@ export default function Today({ game }: { game: Game }) {
         <div className="surface surface-gold relative max-w-full rounded-2xl border px-5 py-4 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)]">
           <span className="pointer-events-none absolute inset-y-4 left-0 w-[3px] rounded-r bg-gradient-to-b from-gold-soft via-gold to-gold/20" aria-hidden />
           <Label tone="gold"><span className="relative">{player.houseName}</span></Label>
-          <h1 className="gold-text relative mt-1 font-serif text-[40px] leading-none md:text-[44px]">{rank.rank?.title}</h1>
+          <div className="relative mt-1 flex items-center gap-3">
+            <RankBadge n={rank.rank?.n ?? 1} size={64} className="-my-2 -ml-1 drop-shadow-[0_6px_14px_rgba(0,0,0,0.6)]" />
+            <h1 className="gold-text min-w-0 font-serif text-[40px] leading-none md:text-[44px]">{rank.rank?.title}</h1>
+          </div>
           {(() => {
             const lead = player.xp - rivalXpAt(rivalCurve(plan), daysBetween(player.startedAt, dayKey()) + 1, player.planOffsetWeeks ?? 0)
             return (
@@ -48,9 +52,9 @@ export default function Today({ game }: { game: Game }) {
 
       {rank.next && (
         <Card>
-          <div className="flex items-baseline justify-between">
+          <div className="flex items-center justify-between gap-3">
             <Label>Следующий титул</Label>
-            <span className="font-serif text-[16px] text-gold">{rank.next.title}</span>
+            <span className="flex items-center gap-2 font-serif text-[16px] text-gold"><RankBadge n={rank.next.n} size={32} dim className="-my-1" />{rank.next.title}</span>
           </div>
           <Bar value={rank.ratio} className="mt-2" />
           <p className="mt-2 text-[13px] text-muted">

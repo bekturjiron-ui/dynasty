@@ -1103,3 +1103,15 @@ select:focus-visible {
   }
   .bd-blood-cross, .bd-blood-cross .bd-stroke-1, .bd-blood-cross .bd-stroke-2 { opacity: 0.96; animation: none; clip-path: none; }
 }
+
+/* Видео церемонии: края кадра растворяются, чтобы не было резкой границы ролика */
+.cer-video {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 7%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 7%, #000 88%, transparent 100%);
+}
+@media (min-width: 768px) {
+  .cer-video {
+    -webkit-mask-image: radial-gradient(60% 70% at 50% 50%, #000 55%, transparent 100%);
+    mask-image: radial-gradient(60% 70% at 50% 50%, #000 55%, transparent 100%);
+  }
+}

@@ -8,6 +8,7 @@ import { RankCeremony } from './components/RankCeremony'
 import { ResourceBar } from './components/ResourceBar'
 import { VersionBadge } from './components/ChangelogModal'
 import { StageBackdrop } from './components/StageBackdrop'
+import { prefetchRankVideo } from './game/rankupVideo'
 import Today from './screens/Today'
 import Plan from './screens/Plan'
 // Империя тянет Recharts — грузим её отдельным куском, только когда открыли вкладку
@@ -66,6 +67,9 @@ export default function App() {
 function Shell({ children, game }: { children: ReactNode; game: Game }) {
   const loc = useLocation()
   const p = game.player
+  // ролик церемонии следующего титула заранее в кэш: покажется сразу и без сети
+  const nextRank = game.rank?.next?.n
+  useEffect(() => { if (nextRank) { const t = setTimeout(() => prefetchRankVideo(nextRank), 4000); return () => clearTimeout(t) } }, [nextRank])
   const link = (vertical: boolean) => ({ isActive }: { isActive: boolean }) =>
     vertical
       ? `flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors ${isActive ? 'tab-active bg-gold/15 text-gold-soft' : 'text-muted hover:text-parch'}`
@@ -115,8 +119,8 @@ function Welcome() {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone
   return (
     <div className="pt-safe mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-6 pb-10">
-      <img src="./icons/icon-192.png" alt="" className="mx-auto h-24 w-24 rounded-3xl" />
-      <h1 className="gold-text mt-6 text-center font-serif text-[40px] leading-none">Династия</h1>
+      <img src="./art/ui/logo.webp" alt="" width={560} height={490} className="mx-auto h-auto w-[78%] max-w-[300px] drop-shadow-[0_12px_30px_rgba(0,0,0,0.6)]" />
+      <h1 className="gold-text mt-4 text-center font-serif text-[40px] leading-none">Династия</h1>
       <p className="mt-4 text-center text-[16px] leading-relaxed text-parch/90">
         12 недель: от Посыльного до Главы Дома. Учимся запускать рекламу в Instagram и Telegram. Титулы здесь не покупаются: только верным расчётом, рабочим креативом и реальным запуском.
       </p>
